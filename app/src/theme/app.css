@@ -1,0 +1,219 @@
+/* Estilos compartilhados pelas telas. As cores vêm de variables.css. */
+
+/* Foto do pet: miniatura na lista e destaque no detalhe/formulário */
+.foto-pet {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--adota-fundo-suave);
+  color: var(--ion-color-primary);
+}
+.foto-pet img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.foto-pet--miniatura {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  font-size: 28px;
+}
+.foto-pet--grande {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 340px;
+  border-radius: var(--adota-raio);
+  font-size: 72px;
+}
+
+/* Linha de chips de filtro, rola na horizontal no celular */
+.filtro-chips {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 10px 12px 0;
+  scrollbar-width: none;
+}
+.filtro-chips::-webkit-scrollbar {
+  display: none;
+}
+.filtro-chips ion-chip {
+  flex-shrink: 0;
+}
+
+.contagem {
+  padding: 8px 16px 0;
+  font-size: 0.85rem;
+  color: var(--ion-color-medium);
+}
+
+/* Estados vazios e de erro */
+.estado {
+  text-align: center;
+  padding: 32px 24px;
+}
+.estado > ion-icon {
+  font-size: 56px;
+  color: var(--ion-color-medium);
+}
+.estado h2 {
+  margin: 12px 0 4px;
+  font-size: 1.15rem;
+}
+.estado p {
+  margin: 0 0 16px;
+  color: var(--ion-color-medium);
+}
+
+/* Aviso de lista desatualizada (falha ao atualizar, mas há dados na tela) */
+.aviso-falha {
+  margin: 12px;
+  border-radius: var(--adota-raio);
+}
+
+/* Detalhe */
+.detalhe-cabecalho h1 {
+  margin: 16px 0 6px;
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+.detalhe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.detalhe-badges ion-badge {
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.descricao-pet {
+  white-space: pre-line;
+  line-height: 1.5;
+}
+.acoes {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Formulário */
+.secao-form {
+  margin: 20px 0 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ion-color-medium);
+}
+.campo {
+  margin-bottom: 14px;
+}
+.campo-radio {
+  padding: 4px 0;
+}
+.campo-radio .rotulo {
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+  display: block;
+}
+.campo-radio ion-radio {
+  margin-right: 24px;
+}
+.campo-radio .erro-texto {
+  color: var(--ion-color-danger);
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+.botoes-foto {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.legenda-obrigatorio,
+.nota-rascunho {
+  font-size: 0.85rem;
+  color: var(--ion-color-medium);
+}
+.nota-rascunho {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-envio {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+.status-envio--erro {
+  color: var(--ion-color-danger);
+}
+.status-envio--ok {
+  color: var(--ion-color-success);
+}
+.status-envio--aviso {
+  color: var(--ion-color-warning-shade);
+  font-weight: 600;
+}
+
+/* Sugestões de raça (APIs públicas) embaixo do campo Raça */
+.sugestoes-raca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: -6px 0 14px;
+}
+.sugestoes-raca__rotulo {
+  width: 100%;
+  font-size: 0.8rem;
+  color: var(--ion-color-medium);
+}
+.sugestoes-raca ion-button {
+  --padding-start: 10px;
+  --padding-end: 10px;
+  text-transform: none;
+  margin: 0;
+}
+.sugestoes-raca--status {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--ion-color-medium);
+}
+.sugestoes-raca--status > ion-icon {
+  flex-shrink: 0;
+  font-size: 18px;
+  margin-top: 2px;
+}
+.sugestoes-raca--status ion-spinner {
+  width: 18px;
+  height: 18px;
+}
+
+/* Fila de envio (cadastros guardados no aparelho) */
+.fila-envio {
+  margin: 12px;
+  border-radius: var(--adota-raio);
+  border-left: 4px solid var(--ion-color-warning);
+}
+.fila-envio ion-card-title {
+  font-size: 1.05rem;
+}
+
+/* Tela Servidor */
+.resultado-teste {
+  margin: 12px 0 0;
+  border-radius: var(--adota-raio);
+}
+.dica-servidor code {
+  font-size: 0.85rem;
+}
+
+/* Conteúdo centralizado em telas largas (tablet ou navegador do computador) */
+.conteudo-limitado {
+  max-width: 720px;
+  margin: 0 auto;
+}

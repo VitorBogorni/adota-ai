@@ -1,0 +1,84 @@
+/* Identidade visual do Adota Aí: um só lugar para cores, raios e espaçamentos.
+   Laranja (primária) com contraste 5:1 sobre branco; verde-azulado como secundária.
+   https://ionicframework.com/docs/theming/colors */
+
+:root {
+  --ion-color-primary: #c2410c;
+  --ion-color-primary-rgb: 194, 65, 12;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #ab390b;
+  --ion-color-primary-tint: #c85424;
+
+  --ion-color-secondary: #0f766e;
+  --ion-color-secondary-rgb: 15, 118, 110;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #0d6861;
+  --ion-color-secondary-tint: #27847c;
+
+  --ion-color-success: #15803d;
+  --ion-color-success-rgb: 21, 128, 61;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #127136;
+  --ion-color-success-tint: #2c8d50;
+
+  --ion-color-danger: #b91c1c;
+  --ion-color-danger-rgb: 185, 28, 28;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #a31919;
+  --ion-color-danger-tint: #c03333;
+
+  --ion-color-warning: #b45309;
+  --ion-color-warning-rgb: 180, 83, 9;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade: #9e4908;
+  --ion-color-warning-tint: #bc6422;
+
+  --adota-fundo-suave: #fff7ed;
+  --adota-raio: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ion-color-primary: #fb923c;
+    --ion-color-primary-rgb: 251, 146, 60;
+    --ion-color-primary-contrast: #1c1917;
+    --ion-color-primary-contrast-rgb: 28, 25, 23;
+    --ion-color-primary-shade: #dd8035;
+    --ion-color-primary-tint: #fb9d50;
+
+    --ion-color-secondary: #2dd4bf;
+    --ion-color-secondary-rgb: 45, 212, 191;
+    --ion-color-secondary-contrast: #042f2e;
+    --ion-color-secondary-contrast-rgb: 4, 47, 46;
+    --ion-color-secondary-shade: #28bba8;
+    --ion-color-secondary-tint: #42d8c5;
+
+    --ion-color-success: #4ade80;
+    --ion-color-success-rgb: 74, 222, 128;
+    --ion-color-success-contrast: #052e16;
+    --ion-color-success-contrast-rgb: 5, 46, 22;
+    --ion-color-success-shade: #41c371;
+    --ion-color-success-tint: #5ce18d;
+
+    --ion-color-danger: #f87171;
+    --ion-color-danger-rgb: 248, 113, 113;
+    --ion-color-danger-contrast: #1c0a0a;
+    --ion-color-danger-contrast-rgb: 28, 10, 10;
+    --ion-color-danger-shade: #da6363;
+    --ion-color-danger-tint: #f97f7f;
+
+    --ion-color-warning: #fbbf24;
+    --ion-color-warning-rgb: 251, 191, 36;
+    --ion-color-warning-contrast: #1c1917;
+    --ion-color-warning-contrast-rgb: 28, 25, 23;
+    --ion-color-warning-shade: #dda820;
+    --ion-color-warning-tint: #fbc53a;
+
+    --adota-fundo-suave: #2a1a10;
+  }
+}

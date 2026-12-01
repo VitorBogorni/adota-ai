@@ -1,0 +1,7 @@
+{
+  "name": "adota-ai-app",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "react-vite"
+}

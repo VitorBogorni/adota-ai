@@ -1,0 +1,16 @@
+node_modules/
+dist/
+
+# Dados gerados pela API (o seed fica em api/seed)
+api/dados/
+api/dados-e2e
+app/dist-e2e/
+
+# Resultados de teste
+app/test-results/
+app/playwright-report/
+app/blob-report/
+
+# APK gerado (distribuir pelo link/arquivo, não pelo git)
+*.apk
+*.aab

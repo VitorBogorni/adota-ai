@@ -1,0 +1,5 @@
+* text=auto
+# Scripts que rodam no Linux (container do Android): sempre LF
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
