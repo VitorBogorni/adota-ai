@@ -5,7 +5,9 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as { version: string };
+const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as {
+  version: string;
+};
 
 /** Todos os arquivos de uma pasta, com caminho relativo e barra normal. */
 function listarArquivos(pasta: string, base = pasta): string[] {
