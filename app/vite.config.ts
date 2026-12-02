@@ -48,15 +48,19 @@ function serviceWorker(): Plugin {
 /**
  * No `vite preview` (o servidor do site), o APK sai como download: o preview manda o .apk
  * sem tipo nenhum e o Chrome do Android abre uma página em branco em vez de baixar.
+ * Vale /Adota-Ai.apk em qualquer caixa (no celular é comum digitar tudo minúsculo; antes
+ * isso caía no app, que mandava para "Entrar") e o atalho /baixar.
  */
 function downloadDoApk(): Plugin {
   const NOME = 'Adota-Ai.apk';
+  const ENDERECOS = /^\/(adota-ai\.apk|baixar)\/?$/i;
   return {
     name: 'adota-ai-download-apk',
     configurePreviewServer(server) {
       const arquivo = path.resolve(server.config.root, server.config.build.outDir, NOME);
       server.middlewares.use((req, res, next) => {
-        if (req.url?.split('?')[0] !== `/${NOME}` || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        if (!ENDERECOS.test(req.url?.split('?')[0] ?? '') || (req.method !== 'GET' && req.method !== 'HEAD'))
+          return next();
         let tamanho: number;
         try {
           tamanho = statSync(arquivo).size;
