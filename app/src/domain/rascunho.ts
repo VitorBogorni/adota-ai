@@ -3,6 +3,9 @@
 import type { FormPet } from './pet';
 import { FORM_VAZIO } from './pet';
 
+/** Chave do rascunho no aparelho (Preferences). */
+export const CHAVE_RASCUNHO = 'rascunho-novo-pet';
+
 export interface Rascunho {
   form: FormPet;
   foto: string | null;

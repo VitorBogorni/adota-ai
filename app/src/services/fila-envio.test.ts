@@ -36,7 +36,17 @@ function entrada(nome: string, idCliente: string): PetEntrada & { idCliente: str
 }
 
 function petDe(dados: PetEntrada, id: number): Pet {
-  return { ...dados, id, status: 'disponivel', fotoUrl: null, criadoEm: '', atualizadoEm: '', adotadoEm: null };
+  return {
+    ...dados,
+    id,
+    donoId: 1,
+    donoNome: 'ONG Teste',
+    status: 'disponivel',
+    fotoUrl: null,
+    criadoEm: '',
+    atualizadoEm: '',
+    adotadoEm: null,
+  };
 }
 
 beforeEach(() => {

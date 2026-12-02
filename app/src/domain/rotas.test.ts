@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { idDaRota, rotaDoLink } from './rotas';
+import { idDaRota, rotaDoLink, rotaParaAbrir } from './rotas';
 
 describe('idDaRota', () => {
   it('aceita o número que veio na URL', () => {
@@ -24,6 +24,15 @@ describe('rotaDoLink (deep link)', () => {
     expect(rotaDoLink('adotaai://pets')).toBe('/pets');
   });
 
+  it('não depende de como o WebView lê o link (Chrome 129 x 130+)', () => {
+    // Variações que chegam de apps, notificações e versões diferentes do WebView.
+    expect(rotaDoLink('adotaai:///pets/3')).toBe('/pets/3');
+    expect(rotaDoLink('adotaai:pets/3')).toBe('/pets/3');
+    expect(rotaDoLink('ADOTAAI://pets/3')).toBe('/pets/3');
+    expect(rotaDoLink('adotaai://pets/3?origem=notificacao#topo')).toBe('/pets/3');
+    expect(rotaDoLink(' adotaai://pets/3 ')).toBe('/pets/3');
+  });
+
   it('link da versão web: usa só o caminho', () => {
     expect(rotaDoLink('https://exemplo.com.br/pets/7')).toBe('/pets/7');
     expect(rotaDoLink('http://localhost:5173/servidor')).toBe('/servidor');
@@ -33,5 +42,20 @@ describe('rotaDoLink (deep link)', () => {
     for (const link of ['adotaai://admin', 'adotaai://pets/abc', 'https://exemplo.com.br/', 'não é link']) {
       expect(rotaDoLink(link)).toBeNull();
     }
+  });
+});
+
+describe('rotaParaAbrir (link com o app aberto)', () => {
+  it('navega para a tela do link', () => {
+    expect(rotaParaAbrir('adotaai://pets/8', '/pets')).toBe('/pets/8');
+  });
+
+  it('não navega de novo se o app já está na tela do link (o Android entrega o link duas vezes)', () => {
+    expect(rotaParaAbrir('adotaai://pets/8', '/pets/8')).toBeNull();
+    expect(rotaParaAbrir('adotaai://pets/8', '/pets/8/')).toBeNull();
+  });
+
+  it('ignora link que não é de uma tela do app', () => {
+    expect(rotaParaAbrir('adotaai://admin', '/pets')).toBeNull();
   });
 });

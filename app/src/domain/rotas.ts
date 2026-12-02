@@ -23,13 +23,30 @@ const ROTAS_PERMITIDAS = [/^\/pets$/, /^\/pets\/\d+$/, /^\/pets\/\d+\/editar$/, 
  * @returns o caminho, ou null se o link não aponta para uma tela do app.
  */
 export function rotaDoLink(link: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(link);
-  } catch {
-    return null;
+  // O link do app é lido à mão, sem new URL(): até o Chrome 129 (WebView de muitos
+  // Androids) "adotaai://pets/42" vira host "" e caminho "//pets/42"; do 130 em diante,
+  // host "pets" e caminho "/42". Ler o texto funciona igual nos dois.
+  const doApp = /^adotaai:\/*([^?#]*)/i.exec(link.trim());
+  let caminho: string;
+  if (doApp) {
+    caminho = `/${doApp[1]}`;
+  } else {
+    try {
+      caminho = new URL(link).pathname; // http(s): todos os navegadores leem igual
+    } catch {
+      return null;
+    }
   }
-  // Em "adotaai://pets/42" o navegador lê "pets" como host e "/42" como caminho.
-  const caminho = (url.protocol === 'adotaai:' ? `/${url.host}${url.pathname}` : url.pathname).replace(/\/+$/, '');
+  caminho = caminho.replace(/\/+$/, '');
   return ROTAS_PERMITIDAS.some((r) => r.test(caminho)) ? caminho : null;
+}
+
+/**
+ * Para onde ir quando um link chega com o app aberto. null = não navegar: o link não
+ * é de uma tela do app, ou o app já está nela. No Android o mesmo link chega duas
+ * vezes quando ele abre o app (na partida e de novo pelo evento appUrlOpen).
+ */
+export function rotaParaAbrir(link: string, rotaAtual: string): string | null {
+  const rota = rotaDoLink(link);
+  return rota !== null && rota !== rotaAtual.replace(/\/+$/, '') ? rota : null;
 }

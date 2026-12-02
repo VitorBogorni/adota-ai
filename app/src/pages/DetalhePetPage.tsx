@@ -37,6 +37,7 @@ import type { Pet, StatusPet } from '../domain/pet';
 import { ESPECIES, PORTES, SEXOS, STATUS } from '../domain/pet';
 import { idDaRota } from '../domain/rotas';
 import { useAoVoltarParaTela } from '../hooks/use-ao-voltar-para-tela';
+import { useSessao } from '../hooks/use-sessao';
 import { ErroApi } from '../services/http';
 import { alterarStatus, buscarPet, excluirPet } from '../services/pets-service';
 
@@ -50,6 +51,7 @@ export default function DetalhePetPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const idPet = idDaRota(id);
   const router = useIonRouter();
+  const admin = useSessao().usuario?.papel === 'admin';
   const [mostrarAlerta] = useIonAlert();
   const [mostrarCarregando, esconderCarregando] = useIonLoading();
 
@@ -252,6 +254,12 @@ export default function DetalhePetPage(): React.JSX.Element {
             <IonLabel>Castrado</IonLabel>
             <IonLabel slot="end">{pet.castrado ? 'Sim' : 'Não'}</IonLabel>
           </IonItem>
+          {admin && pet.donoNome !== null && (
+            <IonItem>
+              <IonLabel>Cadastrado por</IonLabel>
+              <IonLabel slot="end">{pet.donoNome}</IonLabel>
+            </IonItem>
+          )}
           <IonItem href={`tel:${pet.telefone}`} detail={false}>
             <IonIcon icon={callOutline} slot="start" aria-hidden="true" />
             <IonLabel>

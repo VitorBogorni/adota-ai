@@ -1,12 +1,19 @@
-// Usa o app como o usuário, contra a API de verdade.
+// Usa o app como o usuário, contra a API de verdade, logado como administrador
+// (que vê os 8 pets de exemplo). Login, cadastro de conta e cliente: conta.spec.ts.
 // Os testes rodam em ordem e compartilham os dados (a API volta ao seed a cada execução).
 
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
+import type { SessaoTeste } from './apoio';
+import { API, campo, entrarSemTela, escolher, getNaApi, loginNaApi, preencherGato } from './apoio';
+
 test.describe.configure({ mode: 'serial' });
 
-const API = `http://localhost:${process.env.E2E_PORTA_API ?? '3334'}`;
+let admin: SessaoTeste;
+test.beforeAll(async ({ request }) => {
+  admin = await loginNaApi(request);
+});
 
 // APIs públicas das sugestões de raça: respostas fixas, para o teste não depender da internet.
 const CORS = { 'Access-Control-Allow-Origin': '*' };
@@ -17,6 +24,7 @@ const DOG_CEO = {
 const CAT_FACT = { data: [{ breed: 'Persian' }, { breed: 'Siamese' }, { breed: 'Bengal' }] };
 
 test.beforeEach(async ({ page }) => {
+  await entrarSemTela(page, admin);
   await page.route('https://dog.ceo/**', (rota) => rota.fulfill({ json: DOG_CEO, headers: CORS }));
   await page.route('https://catfact.ninja/**', (rota) => rota.fulfill({ json: CAT_FACT, headers: CORS }));
 });
@@ -26,29 +34,10 @@ async function abrirLista(page: Page) {
   await expect(page.getByTestId('pet-8')).toBeVisible();
 }
 
-function campo(page: Page, id: string) {
-  return page.locator(`#campo-${id} input, #campo-${id} textarea`).first();
-}
-
-async function escolher(page: Page, id: string, opcao: string) {
-  await page.locator(`#campo-${id}`).click();
-  await page.locator('ion-action-sheet button', { hasText: opcao }).click();
-  await expect(page.locator('ion-action-sheet')).toHaveCount(0);
-}
-
-async function preencherGato(page: Page, nome: string) {
-  await campo(page, 'nome').fill(nome);
-  await escolher(page, 'especie', 'Gato');
-  await page.getByRole('radio', { name: 'Macho' }).click();
-  await escolher(page, 'porte', 'Médio');
-  await campo(page, 'idade').fill('1');
-  await campo(page, 'dataResgate').fill('2026-11-20');
-  await campo(page, 'telefone').fill('51988887777');
-  await campo(page, 'descricao').fill('Gato tranquilo, gosta de colo.');
-}
-
 async function buscarNaApi(page: Page, nome: string): Promise<unknown[]> {
-  return (await page.request.get(`${API}/pets?busca=${encodeURIComponent(nome)}`)).json() as Promise<unknown[]>;
+  return (await getNaApi(page.request, `/pets?busca=${encodeURIComponent(nome)}`, admin.token)).json() as Promise<
+    unknown[]
+  >;
 }
 
 test('lista: busca, filtro por situação e por espécie', async ({ page }) => {
@@ -131,7 +120,7 @@ test('detalhe: marca como adotado (PATCH), edita (PUT) e exclui (DELETE) com con
   await page.locator('ion-alert button', { hasText: 'Excluir' }).click();
   await expect(page.locator('ion-toast').last()).toContainText('Bidu Júnior foi excluído.');
   await expect(page).toHaveURL(/\/pets$/);
-  const resposta = await page.request.get(`${API}/pets/9`);
+  const resposta = await getNaApi(page.request, '/pets/9', admin.token);
   expect(resposta.status()).toBe(404);
 });
 
@@ -277,8 +266,8 @@ test('abas: cada aba guarda a própria pilha de navegação', async ({ page }) =
     .toBe('Pipoca');
 
   // Vai para outra aba e volta: a aba Pets continua no pet 3, não na lista.
-  await page.locator('ion-tab-button', { hasText: 'Servidor' }).click();
-  await expect(page).toHaveURL(/\/servidor$/);
+  await page.locator('ion-tab-button[tab="conta"]').click();
+  await expect(page).toHaveURL(/\/conta$/);
   await page.locator('ion-tab-button', { hasText: 'Pets' }).click();
   await expect(page).toHaveURL(/\/pets\/3$/);
   await expect(page.locator('h1', { hasText: 'Pipoca' })).toBeVisible();

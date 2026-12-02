@@ -10,3 +10,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Versão do app (package.json), definida no build. */
+declare const __VERSAO_APP__: string;

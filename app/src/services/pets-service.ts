@@ -52,13 +52,3 @@ export async function alterarStatus(id: number, status: StatusPet): Promise<Pet>
 export async function excluirPet(id: number): Promise<void> {
   await requisitar<void>('DELETE', `/pets/${id}`);
 }
-
-export interface Saude {
-  ok: boolean;
-  pets: number;
-}
-
-/** GET /health (botão "Testar conexão"). Pode testar um endereço antes de salvar. */
-export async function verificarServidor(servidor?: string): Promise<Saude> {
-  return requisitar<Saude>('GET', '/health', { servidor });
-}

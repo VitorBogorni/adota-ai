@@ -113,3 +113,73 @@ export function validarIdCliente(valor) {
   }
   return { erros: {}, idCliente: valor };
 }
+
+// ---- Contas (login e cadastro de clientes) ----
+
+const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const SENHA_MIN = 8;
+export const SENHA_MAX = 72;
+
+function validarTelefone(valor) {
+  const telefone = texto(valor).replace(/\D/g, '');
+  if (!telefone) return { telefone, erro: 'Informe o telefone para contato.' };
+  if (!/^[1-9][1-9]\d{8,9}$/.test(telefone) || (telefone.length === 11 && telefone[2] !== '9')) {
+    return { telefone, erro: 'Telefone inválido. Use DDD + número, ex.: (51) 99999-1234.' };
+  }
+  return { telefone, erro: null };
+}
+
+function erroSenha(senha) {
+  if (typeof senha !== 'string' || !senha) return 'Informe a senha.';
+  if (senha.length < SENHA_MIN) return `A senha precisa de pelo menos ${SENHA_MIN} caracteres.`;
+  if (senha.length > SENHA_MAX) return `Use no máximo ${SENHA_MAX} caracteres.`;
+  if (!/[A-Za-z]/.test(senha) || !/\d/.test(senha)) return 'Use letras e números na senha.';
+  return null;
+}
+
+export function normalizarEmail(valor) {
+  return texto(valor).toLowerCase();
+}
+
+/** POST /auth/cadastro: nome da ONG ou do protetor, e-mail, telefone e senha. */
+export function validarNovaConta(corpo) {
+  const c = corpo && typeof corpo === 'object' ? corpo : {};
+  const erros = {};
+
+  const nome = texto(c.nome).replace(/\s+/g, ' ');
+  if (!nome) erros.nome = 'Informe o nome da ONG ou o seu nome.';
+  else if (nome.length < 2 || nome.length > 60) erros.nome = 'Use de 2 a 60 caracteres.';
+
+  const email = normalizarEmail(c.email);
+  if (!email) erros.email = 'Informe o e-mail.';
+  else if (email.length > 120 || !EMAIL_VALIDO.test(email)) erros.email = 'E-mail inválido. Exemplo: ong@exemplo.com.br';
+
+  const tel = validarTelefone(c.telefone);
+  if (tel.erro) erros.telefone = tel.erro;
+
+  const senha = erroSenha(c.senha);
+  if (senha) erros.senha = senha;
+
+  return { erros, dados: { nome, email, telefone: tel.telefone, senha: c.senha } };
+}
+
+/** POST /auth/entrar: só confere se veio algo; quem diz se está certo é a senha guardada. */
+export function validarEntrada(corpo) {
+  const c = corpo && typeof corpo === 'object' ? corpo : {};
+  const erros = {};
+  const email = normalizarEmail(c.email);
+  if (!email) erros.email = 'Informe o e-mail.';
+  if (typeof c.senha !== 'string' || !c.senha) erros.senha = 'Informe a senha.';
+  return { erros, email, senha: typeof c.senha === 'string' ? c.senha : '' };
+}
+
+/** PUT /auth/senha */
+export function validarTrocaSenha(corpo) {
+  const c = corpo && typeof corpo === 'object' ? corpo : {};
+  const erros = {};
+  if (typeof c.senhaAtual !== 'string' || !c.senhaAtual) erros.senhaAtual = 'Informe a senha atual.';
+  const nova = erroSenha(c.novaSenha);
+  if (nova) erros.novaSenha = nova;
+  else if (c.novaSenha === c.senhaAtual) erros.novaSenha = 'A nova senha precisa ser diferente da atual.';
+  return { erros, senhaAtual: c.senhaAtual, novaSenha: c.novaSenha };
+}

@@ -22,6 +22,9 @@ export interface Pet {
   vacinado: boolean;
   castrado: boolean;
   status: StatusPet;
+  /** Conta que cadastrou o pet (o administrador vê de todas). */
+  donoId: number;
+  donoNome: string | null;
   /** URL completa da foto (o serviço já junta com o endereço do servidor). */
   fotoUrl: string | null;
   criadoEm: string;

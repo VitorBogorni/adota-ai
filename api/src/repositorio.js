@@ -1,16 +1,26 @@
-// Guarda os pets num arquivo JSON e as fotos numa pasta.
+// Guarda contas, sessões e pets num arquivo JSON, e as fotos numa pasta.
 // O enunciado não exige banco de dados; um arquivo basta para a demonstração
 // e sobrevive a reinícios do servidor (importante na hora de simular a falha).
+//
+// Cada pet tem um dono (donoId). Cliente vê e mexe só nos dele; o administrador vê todos.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { conferirSenha, gerarHashSenha, gerarSenhaInicial, gerarToken, hashToken } from './seguranca.js';
 
 const RAIZ_API = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PASTA_SEED = path.join(RAIZ_API, 'seed');
 
 const TIPOS_FOTO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const FOTO_MAX_BYTES = 5 * 1024 * 1024;
+const SESSAO_DIAS = 30;
+
+export const EMAIL_ADMIN_PADRAO = 'admin@adotaai.com.br';
+
+// Hash de mentira, do mesmo custo de um de verdade: e-mail sem conta demora o mesmo que senha errada.
+const HASH_FALSO = gerarHashSenha('conta-que-nao-existe');
 
 export class ErroFoto extends Error {}
 
@@ -18,11 +28,31 @@ function semAcento(s) {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
+/** O que a API mostra de uma conta (nunca a senha). */
+function contaPublica(u) {
+  return { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, papel: u.papel, criadoEm: u.criadoEm };
+}
+
+/**
+ * @param pastaDados pasta do db.json e das fotos
+ * @param admin.email / admin.senha conta de administrador criada no primeiro uso. Sem senha,
+ *   o repositório sorteia uma e grava em <pastaDados>/acesso-admin.txt (fora do git).
+ */
+export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados'), admin = {}) {
   const arquivoDb = path.join(pastaDados, 'db.json');
   const pastaFotos = path.join(pastaDados, 'fotos');
-  // idsCliente: idCliente do app → id do pet (evita duplicar um POST reenviado).
-  let estado = { proximoId: 1, pets: [], idsCliente: {} };
+  const arquivoAcessoAdmin = path.join(pastaDados, 'acesso-admin.txt');
+  const emailAdmin = (admin.email ?? EMAIL_ADMIN_PADRAO).trim().toLowerCase();
+
+  // idsCliente: "<donoId>:<idCliente do app>" → id do pet (evita duplicar um POST reenviado).
+  // sessoes: SHA-256 do token → { usuarioId, expiraEm }.
+  let estado = vazio();
+  /** Preenchido quando este processo criou o administrador (para o server.js avisar). */
+  let adminCriado = null;
+
+  function vazio() {
+    return { proximoId: 1, pets: [], idsCliente: {}, proximoUsuarioId: 1, usuarios: [], sessoes: {} };
+  }
 
   function gravar() {
     const temp = `${arquivoDb}.tmp`;
@@ -30,26 +60,162 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
     fs.renameSync(temp, arquivoDb);
   }
 
-  /** Volta aos pets de exemplo (seed). Útil antes da apresentação. */
+  // ---------- contas ----------
+
+  function novoUsuario({ nome, email, telefone, senha }, papel) {
+    const usuario = {
+      id: estado.proximoUsuarioId,
+      nome,
+      email: email.trim().toLowerCase(),
+      telefone,
+      papel,
+      senhaHash: gerarHashSenha(senha),
+      criadoEm: new Date().toISOString(),
+    };
+    estado.proximoUsuarioId += 1;
+    estado.usuarios.push(usuario);
+    return usuario;
+  }
+
+  /** Cria o administrador se ainda não existir nenhum. Devolve o id dele. */
+  function garantirAdmin() {
+    const existente = estado.usuarios.find((u) => u.papel === 'admin');
+    if (existente) return existente.id;
+    const senha = admin.senha || gerarSenhaInicial();
+    const usuario = novoUsuario(
+      { nome: 'Administrador Adota Aí', email: emailAdmin, telefone: '51999990000', senha },
+      'admin',
+    );
+    adminCriado = { email: usuario.email, arquivo: null };
+    if (!admin.senha) {
+      fs.mkdirSync(pastaDados, { recursive: true });
+      fs.writeFileSync(
+        arquivoAcessoAdmin,
+        `Acesso do administrador do Adota Aí (troque a senha na aba Conta).\nE-mail: ${usuario.email}\nSenha: ${senha}\n`,
+      );
+      adminCriado.arquivo = arquivoAcessoAdmin;
+    }
+    return usuario.id;
+  }
+
+  function obterConta(id) {
+    const u = estado.usuarios.find((x) => x.id === id);
+    return u ? contaPublica(u) : null;
+  }
+
+  function emailEmUso(email) {
+    return estado.usuarios.some((u) => u.email === email.trim().toLowerCase());
+  }
+
+  /** Cadastro feito pelo próprio cliente no app. null se o e-mail já tem conta. */
+  function criarConta(dados) {
+    if (emailEmUso(dados.email)) return null;
+    const usuario = novoUsuario(dados, 'cliente');
+    gravar();
+    return contaPublica(usuario);
+  }
+
+  /** Confere e-mail e senha. Devolve a conta ou null. */
+  function autenticar(email, senha) {
+    const u = estado.usuarios.find((x) => x.email === email.trim().toLowerCase());
+    // Sem conta, compara mesmo assim com um hash qualquer: o tempo de resposta não
+    // revela se o e-mail existe.
+    const ok = conferirSenha(senha, u?.senhaHash ?? HASH_FALSO) && Boolean(u);
+    return ok ? contaPublica(u) : null;
+  }
+
+  function limparSessoesVencidas(agora = Date.now()) {
+    for (const [chave, s] of Object.entries(estado.sessoes)) {
+      if (Date.parse(s.expiraEm) <= agora) delete estado.sessoes[chave];
+    }
+  }
+
+  function criarSessao(usuarioId) {
+    limparSessoesVencidas();
+    const token = gerarToken();
+    estado.sessoes[hashToken(token)] = {
+      usuarioId,
+      criadaEm: new Date().toISOString(),
+      expiraEm: new Date(Date.now() + SESSAO_DIAS * 86_400_000).toISOString(),
+    };
+    gravar();
+    return token;
+  }
+
+  /** Conta dona do token, ou null (token inválido, vencido ou de conta apagada). */
+  function contaDaSessao(token) {
+    if (!token) return null;
+    const s = estado.sessoes[hashToken(token)];
+    if (!s) return null;
+    if (Date.parse(s.expiraEm) <= Date.now()) {
+      delete estado.sessoes[hashToken(token)];
+      gravar();
+      return null;
+    }
+    return obterConta(s.usuarioId);
+  }
+
+  function encerrarSessao(token) {
+    delete estado.sessoes[hashToken(token)];
+    gravar();
+  }
+
+  /** Troca a senha e derruba as outras sessões da conta (a atual continua). */
+  function trocarSenha(usuarioId, senhaAtual, novaSenha, tokenAtual) {
+    const u = estado.usuarios.find((x) => x.id === usuarioId);
+    if (!u || !conferirSenha(senhaAtual, u.senhaHash)) return false;
+    u.senhaHash = gerarHashSenha(novaSenha);
+    const manter = hashToken(tokenAtual);
+    for (const [chave, s] of Object.entries(estado.sessoes)) {
+      if (s.usuarioId === usuarioId && chave !== manter) delete estado.sessoes[chave];
+    }
+    gravar();
+    return true;
+  }
+
+  /** Para o administrador: as contas e quantos pets cada uma tem. */
+  function listarContas() {
+    return estado.usuarios
+      .map((u) => ({
+        ...contaPublica(u),
+        pets: estado.pets.filter((p) => p.donoId === u.id).length,
+        adotados: estado.pets.filter((p) => p.donoId === u.id && p.status === 'adotado').length,
+      }))
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  }
+
+  // ---------- pets ----------
+
+  /** Pet como a API devolve: com o nome de quem cadastrou. */
+  function comDono(pet) {
+    if (!pet) return null;
+    const dono = estado.usuarios.find((u) => u.id === pet.donoId);
+    return { ...pet, donoNome: dono?.nome ?? null };
+  }
+
+  /** Volta aos pets de exemplo (seed), de dono o administrador. Apaga as contas de clientes. */
   function resetar() {
     fs.rmSync(pastaDados, { recursive: true, force: true });
     fs.mkdirSync(pastaFotos, { recursive: true });
     for (const arquivo of fs.readdirSync(path.join(PASTA_SEED, 'fotos'))) {
       fs.copyFileSync(path.join(PASTA_SEED, 'fotos', arquivo), path.join(pastaFotos, arquivo));
     }
+    estado = vazio();
+    const idAdmin = garantirAdmin();
     const seed = JSON.parse(fs.readFileSync(path.join(PASTA_SEED, 'pets.json'), 'utf8'));
     const agora = Date.now();
-    const pets = seed.map((p, i) => {
+    estado.pets = seed.map((p, i) => {
       const quando = new Date(agora - (seed.length - i) * 86_400_000).toISOString();
       return {
         ...p,
         id: i + 1,
+        donoId: idAdmin,
         criadoEm: quando,
         atualizadoEm: quando,
         adotadoEm: p.status === 'adotado' ? quando : null,
       };
     });
-    estado = { proximoId: pets.length + 1, pets, idsCliente: {} };
+    estado.proximoId = estado.pets.length + 1;
     gravar();
   }
 
@@ -58,8 +224,26 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
       resetar();
       return;
     }
-    estado = { idsCliente: {}, ...JSON.parse(fs.readFileSync(arquivoDb, 'utf8')) };
+    estado = { ...vazio(), ...JSON.parse(fs.readFileSync(arquivoDb, 'utf8')) };
     fs.mkdirSync(pastaFotos, { recursive: true });
+    // Banco de antes das contas: os pets que já existiam passam a ser do administrador.
+    const idAdmin = garantirAdmin();
+    let migrou = adminCriado !== null;
+    for (const pet of estado.pets) {
+      if (pet.donoId === undefined) {
+        pet.donoId = idAdmin;
+        migrou = true;
+      }
+    }
+    for (const [chave, id] of Object.entries(estado.idsCliente)) {
+      if (!chave.includes(':')) {
+        const dono = estado.pets.find((p) => p.id === id)?.donoId ?? idAdmin;
+        estado.idsCliente[`${dono}:${chave}`] = id;
+        delete estado.idsCliente[chave];
+        migrou = true;
+      }
+    }
+    if (migrou) gravar();
   }
 
   function apagarFoto(fotoUrl) {
@@ -79,31 +263,42 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
     return `/fotos/${nome}`;
   }
 
-  function listar({ busca = '', status = '', especie = '' } = {}) {
+  /** donoId null = todos os pets (administrador). */
+  function listar({ busca = '', status = '', especie = '', donoId = null } = {}) {
     const termo = semAcento(String(busca).trim());
     return estado.pets
+      .filter((p) => donoId === null || p.donoId === donoId)
       .filter((p) => !status || p.status === status)
       .filter((p) => !especie || p.especie === especie)
       .filter((p) => !termo || semAcento(`${p.nome} ${p.raca}`).includes(termo))
-      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+      .map(comDono);
   }
 
-  function obter(id) {
-    return estado.pets.find((p) => p.id === id) ?? null;
+  /** O pet, se existir e a conta puder vê-lo (donoId null = administrador). */
+  function obterInterno(id, donoId = null) {
+    const pet = estado.pets.find((p) => p.id === id) ?? null;
+    if (!pet || (donoId !== null && pet.donoId !== donoId)) return null;
+    return pet;
   }
 
-  /** Pet criado antes com este idCliente (null se não houver ou se já foi excluído). */
-  function obterPorIdCliente(idCliente) {
-    const id = estado.idsCliente[idCliente];
-    return id ? obter(id) : null;
+  function obter(id, donoId = null) {
+    return comDono(obterInterno(id, donoId));
   }
 
-  function criar(dados, foto, idCliente = null) {
+  /** Pet criado antes com este idCliente pela mesma conta (null se não houver ou se já foi excluído). */
+  function obterPorIdCliente(idCliente, donoId) {
+    const id = estado.idsCliente[`${donoId}:${idCliente}`];
+    return id ? obter(id, donoId) : null;
+  }
+
+  function criar(dados, foto, idCliente, donoId) {
     const id = estado.proximoId;
     const agora = new Date().toISOString();
     const pet = {
       id,
       ...dados,
+      donoId,
       status: 'disponivel',
       fotoUrl: foto ? salvarFoto(id, foto) : null,
       criadoEm: agora,
@@ -112,14 +307,14 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
     };
     estado.proximoId += 1;
     estado.pets.push(pet);
-    if (idCliente) estado.idsCliente[idCliente] = id;
+    if (idCliente) estado.idsCliente[`${donoId}:${idCliente}`] = id;
     gravar();
-    return pet;
+    return comDono(pet);
   }
 
-  /** PUT: troca todos os campos do cadastro (o status muda só pelo PATCH). */
-  function substituir(id, dados, { foto, removerFoto } = {}) {
-    const atual = obter(id);
+  /** PUT: troca todos os campos do cadastro (o status muda só pelo PATCH; o dono não muda). */
+  function substituir(id, dados, { foto, removerFoto, donoId = null } = {}) {
+    const atual = obterInterno(id, donoId);
     if (!atual) return null;
     let fotoUrl = atual.fotoUrl;
     if (foto) {
@@ -131,23 +326,23 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
     }
     Object.assign(atual, dados, { fotoUrl, atualizadoEm: new Date().toISOString() });
     gravar();
-    return atual;
+    return comDono(atual);
   }
 
   /** PATCH: muda só o status. */
-  function alterarStatus(id, status) {
-    const atual = obter(id);
+  function alterarStatus(id, status, donoId = null) {
+    const atual = obterInterno(id, donoId);
     if (!atual) return null;
     const agora = new Date().toISOString();
     atual.status = status;
     atual.adotadoEm = status === 'adotado' ? agora : null;
     atual.atualizadoEm = agora;
     gravar();
-    return atual;
+    return comDono(atual);
   }
 
-  function excluir(id) {
-    const atual = obter(id);
+  function excluir(id, donoId = null) {
+    const atual = obterInterno(id, donoId);
     if (!atual) return false;
     estado.pets = estado.pets.filter((p) => p.id !== id);
     apagarFoto(atual.fotoUrl);
@@ -157,5 +352,28 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados')) {
 
   carregar();
 
-  return { pastaFotos, resetar, listar, obter, obterPorIdCliente, criar, substituir, alterarStatus, excluir, total: () => estado.pets.length };
+  return {
+    pastaFotos,
+    resetar,
+    listar,
+    obter,
+    obterPorIdCliente,
+    criar,
+    substituir,
+    alterarStatus,
+    excluir,
+    total: () => estado.pets.length,
+    // contas
+    emailEmUso,
+    criarConta,
+    autenticar,
+    criarSessao,
+    contaDaSessao,
+    encerrarSessao,
+    trocarSenha,
+    listarContas,
+    obterConta,
+    /** { email, arquivo } se o administrador foi criado agora; null se já existia. */
+    adminCriado: () => adminCriado,
+  };
 }

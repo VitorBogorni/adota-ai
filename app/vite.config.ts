@@ -5,6 +5,8 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
+const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as { version: string };
+
 /** Todos os arquivos de uma pasta, com caminho relativo e barra normal. */
 function listarArquivos(pasta: string, base = pasta): string[] {
   return readdirSync(pasta).flatMap((nome) => {
@@ -44,6 +46,8 @@ function serviceWorker(): Plugin {
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react(), legacy(), serviceWorker()],
+  // Versão do app (package.json), mostrada na aba Conta.
+  define: { __VERSAO_APP__: JSON.stringify(version) },
   test: {
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',

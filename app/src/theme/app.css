@@ -225,3 +225,127 @@
 .aviso-falha ion-button {
   min-height: 44px;
 }
+
+/* Abertura: enquanto o app lê a sessão guardada no aparelho */
+.abertura {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  background: var(--ion-background-color, #fff);
+  color: var(--ion-color-primary);
+}
+.abertura > ion-icon {
+  font-size: 64px;
+}
+
+/* Entrar e Criar conta */
+.tela-acesso {
+  max-width: 420px;
+  padding-top: max(24px, 6vh);
+}
+.marca {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.marca__logo {
+  display: inline-grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 24px;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-size: 44px;
+}
+.marca h1 {
+  margin: 12px 0 4px;
+  font-size: 1.9rem;
+  font-weight: 800;
+}
+.marca p {
+  margin: 0;
+  color: var(--ion-color-medium);
+}
+.botao-principal {
+  margin-top: 20px;
+}
+.separador-acesso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 12px;
+  color: var(--ion-color-medium);
+  font-size: 0.9rem;
+}
+.separador-acesso::before,
+.separador-acesso::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--ion-color-light-shade, #ddd);
+}
+.intro-acesso,
+.nota-acesso {
+  color: var(--ion-color-medium);
+  font-size: 0.9rem;
+}
+.nota-acesso {
+  text-align: center;
+  margin-top: 16px;
+}
+
+/* Minha conta e lista de contas */
+.perfil {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+.perfil h1 {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+}
+.perfil__avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--adota-fundo-suave);
+  color: var(--ion-color-primary);
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+.perfil__avatar--pequeno {
+  width: 44px;
+  height: 44px;
+  font-size: 1rem;
+  margin-inline-end: 12px;
+}
+.resumo-contas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px;
+}
+.resumo-contas > div {
+  display: grid;
+  justify-items: center;
+  padding: 12px 4px;
+  border-radius: var(--adota-raio);
+  background: var(--adota-fundo-suave);
+}
+.resumo-contas strong {
+  font-size: 1.5rem;
+  color: var(--ion-color-primary);
+}
+.resumo-contas span {
+  font-size: 0.85rem;
+  color: var(--ion-color-medium);
+}
+.dono-pet {
+  color: var(--ion-color-primary) !important;
+}

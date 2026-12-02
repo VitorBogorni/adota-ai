@@ -34,7 +34,8 @@ export async function avisar({ mensagem, tipo, acao, duracaoMs }: Aviso): Promis
     icon: visual.icone,
     duration: duracaoMs ?? (acao ? Math.max(visual.duracao, 10_000) : visual.duracao),
     position: 'bottom',
-    positionAnchor: 'barra-abas',
+    // Acima da barra de abas; nas telas de login (sem abas), no rodapé.
+    positionAnchor: document.getElementById('barra-abas') ? 'barra-abas' : undefined,
     swipeGesture: 'vertical',
     buttons: acao ? [{ text: acao.texto, handler: acao.aoClicar }] : [{ text: 'OK', role: 'cancel' }],
   });

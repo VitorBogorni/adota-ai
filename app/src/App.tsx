@@ -1,7 +1,13 @@
-// Navegação: 3 abas (Pets, Cadastrar, Servidor) e as telas de detalhe e edição,
-// que ficam na pilha da aba Pets. Cada aba guarda a própria pilha: abrir o pet 8,
-// ir para Servidor e voltar para Pets mostra o pet 8 de novo.
-// Aqui também ligam a sincronização da fila de envio e os links externos (deep links).
+// Navegação do app.
+//
+// Sem login: área pública com Entrar e Criar conta. Quem abre outra tela (ex.: link para
+// /pets/42) cai no Entrar e, depois do login, vai para a tela que queria.
+// Com login: abas Pets, Cadastrar, Contas (só administrador) e Conta. Detalhe e edição
+// ficam na pilha da aba Pets, e cada aba guarda a própria pilha: abrir o pet 8, ir para
+// Conta e voltar para Pets mostra o pet 8 de novo.
+//
+// Cada área tem o próprio roteador (key diferente): ao trocar de área, o roteador novo lê
+// a URL do navegador, que iniciarSessao/sair já deixaram no lugar certo.
 
 import {
   IonApp,
@@ -9,22 +15,29 @@ import {
   IonIcon,
   IonLabel,
   IonRouterOutlet,
+  IonSpinner,
   IonTabBar,
   IonTabButton,
   IonTabs,
   setupIonicReact,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { addCircleOutline, paw, serverOutline } from 'ionicons/icons';
-import { Navigate, Route } from 'react-router-dom';
+import { addCircleOutline, paw, peopleOutline, personCircleOutline } from 'ionicons/icons';
+import { Navigate, Route, useLocation } from 'react-router-dom';
 
 import AbrirPorLink from './components/AbrirPorLink';
+import SessaoProvider from './components/SessaoProvider';
+import type { Usuario } from './domain/conta';
 import { useFila } from './hooks/use-fila';
+import { guardarDestino, useSessao } from './hooks/use-sessao';
 import { useSincronizacaoDaFila } from './hooks/use-sincronizacao';
+import ContaPage from './pages/ContaPage';
+import ContasPage from './pages/ContasPage';
+import CriarContaPage from './pages/CriarContaPage';
 import DetalhePetPage from './pages/DetalhePetPage';
+import EntrarPage from './pages/EntrarPage';
 import FormPetPage from './pages/FormPetPage';
 import ListaPetsPage from './pages/ListaPetsPage';
-import ServidorPage from './pages/ServidorPage';
 
 /* Core CSS required for Ionic components to work properly */
 import '@ionic/react/css/core.css';
@@ -55,47 +68,103 @@ setupIonicReact({
   focusManagerPriority: ['heading', 'banner'],
 });
 
-const App: React.FC = () => {
+/** Tela fora da área pública sem login: guarda o destino e manda para o Entrar. */
+function IrParaEntrar(): React.JSX.Element {
+  const { pathname } = useLocation();
+  guardarDestino(pathname);
+  return <Navigate to="/entrar" replace />;
+}
+
+function AreaPublica(): React.JSX.Element {
+  return (
+    <IonRouterOutlet>
+      <Route path="/entrar" element={<EntrarPage />} />
+      <Route path="/criar-conta" element={<CriarContaPage />} />
+      <Route path="*" element={<IrParaEntrar />} />
+    </IonRouterOutlet>
+  );
+}
+
+function AreaLogada({ usuario }: { usuario: Usuario }): React.JSX.Element {
   useSincronizacaoDaFila();
   const fila = useFila();
+  const admin = usuario.papel === 'admin';
 
   return (
-    <IonApp>
-      <IonReactRouter>
-        <AbrirPorLink />
-        <IonTabs>
-          <IonRouterOutlet>
-            <Route path="/pets" element={<ListaPetsPage />} />
-            <Route path="/pets/:id" element={<DetalhePetPage />} />
-            <Route path="/pets/:id/editar" element={<FormPetPage />} />
-            <Route path="/novo" element={<FormPetPage />} />
-            <Route path="/servidor" element={<ServidorPage />} />
-            <Route path="/" element={<Navigate to="/pets" replace />} />
-            <Route path="*" element={<Navigate to="/pets" replace />} />
-          </IonRouterOutlet>
-          <IonTabBar slot="bottom" id="barra-abas">
-            <IonTabButton tab="pets" href="/pets">
-              <IonIcon aria-hidden="true" icon={paw} />
-              <IonLabel>Pets</IonLabel>
-              {fila.length > 0 && (
-                <IonBadge color="warning" aria-label={`${fila.length} aguardando envio`}>
-                  {fila.length}
-                </IonBadge>
-              )}
+    <>
+      <AbrirPorLink />
+      <IonTabs>
+        <IonRouterOutlet>
+          <Route path="/pets" element={<ListaPetsPage />} />
+          <Route path="/pets/:id" element={<DetalhePetPage />} />
+          <Route path="/pets/:id/editar" element={<FormPetPage />} />
+          <Route path="/novo" element={<FormPetPage />} />
+          <Route path="/conta" element={<ContaPage />} />
+          {/* Sempre registrada: o IonRouterOutlet não aceita filho vazio ({admin && ...} = false). */}
+          <Route path="/contas" element={admin ? <ContasPage /> : <Navigate to="/pets" replace />} />
+          <Route path="/" element={<Navigate to="/pets" replace />} />
+          <Route path="*" element={<Navigate to="/pets" replace />} />
+        </IonRouterOutlet>
+        <IonTabBar slot="bottom" id="barra-abas">
+          <IonTabButton tab="pets" href="/pets">
+            <IonIcon aria-hidden="true" icon={paw} />
+            <IonLabel>Pets</IonLabel>
+            {fila.length > 0 && (
+              <IonBadge color="warning" aria-label={`${fila.length} aguardando envio`}>
+                {fila.length}
+              </IonBadge>
+            )}
+          </IonTabButton>
+          <IonTabButton tab="novo" href="/novo">
+            <IonIcon aria-hidden="true" icon={addCircleOutline} />
+            <IonLabel>Cadastrar</IonLabel>
+          </IonTabButton>
+          {/* Lista (vazia para cliente) em vez de false: as abas também não aceitam filho vazio. */}
+          {(admin ? ['contas'] : []).map((tab) => (
+            <IonTabButton key={tab} tab={tab} href="/contas">
+              <IonIcon aria-hidden="true" icon={peopleOutline} />
+              <IonLabel>Contas</IonLabel>
             </IonTabButton>
-            <IonTabButton tab="novo" href="/novo">
-              <IonIcon aria-hidden="true" icon={addCircleOutline} />
-              <IonLabel>Cadastrar</IonLabel>
-            </IonTabButton>
-            <IonTabButton tab="servidor" href="/servidor">
-              <IonIcon aria-hidden="true" icon={serverOutline} />
-              <IonLabel>Servidor</IonLabel>
-            </IonTabButton>
-          </IonTabBar>
-        </IonTabs>
-      </IonReactRouter>
-    </IonApp>
+          ))}
+          <IonTabButton tab="conta" href="/conta">
+            <IonIcon aria-hidden="true" icon={personCircleOutline} />
+            <IonLabel>Conta</IonLabel>
+          </IonTabButton>
+        </IonTabBar>
+      </IonTabs>
+    </>
   );
-};
+}
+
+function Conteudo(): React.JSX.Element {
+  const { carregando, usuario } = useSessao();
+
+  if (carregando) {
+    // Lendo a sessão guardada no aparelho: um instante, sem piscar a tela de login.
+    return (
+      <div className="abertura" aria-busy="true" aria-label="Abrindo o Adota Aí">
+        <IonIcon icon={paw} aria-hidden="true" />
+        <IonSpinner name="crescent" />
+      </div>
+    );
+  }
+  return usuario ? (
+    <IonReactRouter key={`logado-${usuario.id}`}>
+      <AreaLogada usuario={usuario} />
+    </IonReactRouter>
+  ) : (
+    <IonReactRouter key="publico">
+      <AreaPublica />
+    </IonReactRouter>
+  );
+}
+
+const App: React.FC = () => (
+  <IonApp>
+    <SessaoProvider>
+      <Conteudo />
+    </SessaoProvider>
+  </IonApp>
+);
 
 export default App;

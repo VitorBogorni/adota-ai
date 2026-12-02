@@ -35,6 +35,7 @@ import PetItem from '../components/PetItem';
 import type { Especie, Pet, StatusPet } from '../domain/pet';
 import { useAoVoltarParaTela } from '../hooks/use-ao-voltar-para-tela';
 import { useFila } from '../hooks/use-fila';
+import { useSessao } from '../hooks/use-sessao';
 import { ErroApi } from '../services/http';
 import { listarPets } from '../services/pets-service';
 
@@ -51,6 +52,8 @@ function horaCurta(data: Date): string {
 
 export default function ListaPetsPage(): React.JSX.Element {
   const router = useIonRouter();
+  // Administrador vê os pets de todas as contas, com o nome de quem cadastrou.
+  const admin = useSessao().usuario?.papel === 'admin';
   const [busca, setBusca] = useState('');
   const [status, setStatus] = useState<StatusPet | ''>('');
   const [especie, setEspecie] = useState<Especie | ''>('');
@@ -192,14 +195,21 @@ export default function ListaPetsPage(): React.JSX.Element {
         {pets.length === 0 ? (
           <div className="estado">
             <IonIcon icon={searchOutline} aria-hidden="true" />
-            <h2>Nenhum pet encontrado</h2>
-            <p>{filtrando ? 'Tente outro nome ou limpe os filtros.' : 'Cadastre o primeiro pet na aba Cadastrar.'}</p>
+            <h2>{filtrando ? 'Nenhum pet encontrado' : 'Nenhum pet cadastrado ainda'}</h2>
+            <p>
+              {filtrando
+                ? 'Tente outro nome ou limpe os filtros.'
+                : 'Você ainda não cadastrou nenhum pet. Comece pela aba Cadastrar.'}
+            </p>
+            {!filtrando && (
+              <IonButton onClick={() => router.push('/novo', 'root', 'replace')}>Cadastrar o primeiro pet</IonButton>
+            )}
             {filtrando && <IonButton onClick={limparFiltros}>Limpar filtros</IonButton>}
           </div>
         ) : (
           <IonList>
             {pets.map((pet) => (
-              <PetItem key={pet.id} pet={pet} onAbrir={(p) => router.push(`/pets/${p.id}`)} />
+              <PetItem key={pet.id} pet={pet} mostrarDono={admin} onAbrir={(p) => router.push(`/pets/${p.id}`)} />
             ))}
           </IonList>
         )}
@@ -211,7 +221,7 @@ export default function ListaPetsPage(): React.JSX.Element {
     <IonPage>
       <IonHeader>
         <IonToolbar color="primary">
-          <IonTitle>Adota Aí</IonTitle>
+          <IonTitle>{admin ? 'Todos os pets' : 'Meus pets'}</IonTitle>
           {carregando && pets !== null && (
             <IonSpinner slot="end" name="dots" style={{ marginRight: 12 }} aria-label="Atualizando" />
           )}

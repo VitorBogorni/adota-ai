@@ -130,18 +130,3 @@ export function validarFormPet(form: FormPet, hoje: string = hojeIso()): Resulta
     },
   };
 }
-
-/** Endereço do servidor na tela "Servidor": precisa ser http(s)://host[:porta]. */
-export function validarUrlServidor(texto: string): string | undefined {
-  const url = texto.trim();
-  if (!url) return 'Informe o endereço do servidor.';
-  let analisada: URL;
-  try {
-    analisada = new URL(url);
-  } catch {
-    return 'Endereço inválido. Exemplo: http://192.168.0.10:3333';
-  }
-  if (analisada.protocol !== 'http:' && analisada.protocol !== 'https:') return 'Use http:// ou https://';
-  if (!analisada.hostname) return 'Falta o nome ou o IP do servidor.';
-  return undefined;
-}

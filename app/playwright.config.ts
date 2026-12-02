@@ -39,7 +39,8 @@ export default defineConfig({
     {
       command: 'node ../api/server.js --reset',
       url: `${API}/health`,
-      env: { PORTA: PORTA_API, ATRASO_MS: '150', DADOS_DIR: '../api/dados-e2e' },
+      // ADMIN_SENHA: a mesma de e2e/apoio.ts (conta de administrador dos testes).
+      env: { PORTA: PORTA_API, ATRASO_MS: '150', DADOS_DIR: '../api/dados-e2e', ADMIN_SENHA: 'Admin-e2e-2026' },
       reuseExistingServer: false,
       timeout: 30_000,
     },

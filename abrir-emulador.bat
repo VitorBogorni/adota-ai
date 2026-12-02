@@ -48,6 +48,6 @@ echo Instalando o app...
 "%ADB%" install -r "Adota-Ai.apk"
 "%ADB%" shell monkey -p br.com.adotaai.app -c android.intent.category.LAUNCHER 1 >nul 2>&1
 echo.
-echo Pronto. O app usa a API em http://10.0.2.2:3333 (o computador, visto do emulador).
+echo Pronto. O app usa a API do build (VITE_API_URL); sem ela, http://10.0.2.2:3333, o computador visto do emulador.
 echo Pode fechar esta janela. Para desligar a API, feche a janela "API Adota Ai".
 pause

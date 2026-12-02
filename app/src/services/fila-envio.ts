@@ -55,6 +55,11 @@ export async function enfileirar(dados: EntradaComId): Promise<ItemFila> {
   return item;
 }
 
+/** Apaga a fila inteira (ao sair da conta: os cadastros eram dela). */
+export function limparFila(): Promise<void> {
+  return alterarFila(() => []);
+}
+
 export function removerDaFila(idCliente: string): Promise<void> {
   return alterarFila((fila) => fila.filter((i) => i.idCliente !== idCliente));
 }

@@ -40,15 +40,13 @@ import { formatarTelefone, hojeIso, petParaForm } from '../domain/formatacao';
 import type { FormPet, PetEntrada } from '../domain/pet';
 import { ESPECIES, FORM_VAZIO, PORTES, SEXOS } from '../domain/pet';
 import type { Rascunho } from '../domain/rascunho';
-import { decidirRascunho, formVazio } from '../domain/rascunho';
+import { CHAVE_RASCUNHO, decidirRascunho, formVazio } from '../domain/rascunho';
 import { idDaRota } from '../domain/rotas';
 import type { CampoPet, ErrosPet } from '../domain/validacao-pet';
 import { LIMITES, ORDEM_CAMPOS, validarCampo, validarFormPet } from '../domain/validacao-pet';
 import { enfileirar } from '../services/fila-envio';
 import { ErroApi } from '../services/http';
 import { atualizarPet, buscarPet, criarPet } from '../services/pets-service';
-
-const CHAVE_RASCUNHO = 'rascunho-novo-pet';
 
 /** A API chama a idade de "idadeAnos"; o formulário, de "idade". */
 function errosDoServidor(erros: Record<string, string>): ErrosPet {

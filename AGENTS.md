@@ -20,6 +20,10 @@ Regras que não podem quebrar:
 - Toda resposta HTTP passa por `services/http.ts`: status fora de 2xx vira `ErroApi`, porque `fetch` não lança erro em 400/500.
 - `pwa/sw.js`: o HTML e o JS sempre saem do mesmo cache; versão nova só assume quando a pessoa toca em "Atualizar".
 - A API valida de novo tudo o que o app valida (`api/src/validacao.js`).
+- Contas: toda rota de dados exige `Authorization: Bearer <token>`. Cliente só enxerga os próprios pets (pet de outra conta = 404, nunca 403); administrador vê todos. Senha só como hash `scrypt`; do token, só o SHA-256 no arquivo.
+- O token vai só para a nossa API (`services/http.ts`); chamada com `servidor` (APIs públicas de raças) sai sem ele.
+- O app do cliente não tem tela de configuração de servidor: o endereço vem de `VITE_API_URL` no build.
+- No `IonRouterOutlet` e no `IonTabBar`, nada de filho condicional `{x && <Route/>}`: o `false` derruba o roteador do Ionic. Use rota sempre registrada ou uma lista.
 
 ## Convenções
 

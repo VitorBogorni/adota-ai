@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dataBr, formatarTelefone, idadeTexto } from './formatacao';
 import type { FormPet } from './pet';
-import { validarCampo, validarFormPet, validarUrlServidor } from './validacao-pet';
+import { validarCampo, validarFormPet } from './validacao-pet';
 
 const HOJE = '2026-11-30';
 
@@ -100,18 +100,6 @@ describe('regras de cada campo', () => {
   it('selects só aceitam as opções da lista', () => {
     expect(erro('especie', 'dragao')).toBeDefined();
     expect(erro('especie', 'constructor')).toBeDefined();
-  });
-});
-
-describe('validarUrlServidor', () => {
-  it('aceita http e https com porta', () => {
-    expect(validarUrlServidor('http://192.168.0.10:3333')).toBeUndefined();
-    expect(validarUrlServidor('https://abc.trycloudflare.com')).toBeUndefined();
-  });
-  it('rejeita vazio, sem protocolo e outros protocolos', () => {
-    expect(validarUrlServidor('')).toBeDefined();
-    expect(validarUrlServidor('192.168.0.10:3333')).toBeDefined();
-    expect(validarUrlServidor('ftp://servidor')).toBeDefined();
   });
 });
 

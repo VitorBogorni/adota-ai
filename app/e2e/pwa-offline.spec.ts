@@ -4,7 +4,13 @@
 import { expect, test } from '@playwright/test';
 import { execSync } from 'node:child_process';
 
-const API = `http://localhost:${process.env.E2E_PORTA_API ?? '3334'}`;
+import { API, entrarSemTela, loginNaApi } from './apoio';
+
+// Logado como administrador (vê os pets de exemplo). A sessão fica no aparelho, então
+// o app abre logado também sem rede.
+test.beforeEach(async ({ page, request }) => {
+  await entrarSemTela(page, await loginNaApi(request));
+});
 
 test('PWA: depois do primeiro acesso, o app abre sem rede', async ({ page, context }) => {
   await page.goto('/pets');
