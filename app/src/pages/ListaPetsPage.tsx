@@ -171,7 +171,7 @@ export default function ListaPetsPage(): React.JSX.Element {
                 {listaComOutrosFiltros ? ', sem os filtros novos.' : '.'}
               </IonText>
               <div>
-                <IonButton fill="solid" color="light" size="small" onClick={carregar} disabled={carregando}>
+                <IonButton fill="solid" color="light" onClick={carregar} disabled={carregando}>
                   {carregando ? (
                     <IonSpinner name="crescent" slot="start" />
                   ) : (

@@ -7,8 +7,10 @@ android {
         applicationId "br.com.adotaai.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Para atualizar o app já instalado, o versionCode do APK novo precisa ser maior
+        // e a assinatura (chave) precisa ser a mesma do APK antigo.
+        versionCode 2
+        versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

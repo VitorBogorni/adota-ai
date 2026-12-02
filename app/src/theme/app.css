@@ -217,3 +217,11 @@
   max-width: 720px;
   margin: 0 auto;
 }
+
+/* Área de toque: pelo menos 44 px de altura em botões pequenos e chips, para acertar
+   com o dedo e usar o app com uma mão só (o padrão do Ionic para small/chip é ~28-32 px). */
+.sugestoes-raca ion-button,
+.filtro-chips ion-chip,
+.aviso-falha ion-button {
+  min-height: 44px;
+}

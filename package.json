@@ -9,6 +9,8 @@
     "app": "npm --prefix app run dev -- --host",
     "testes": "npm --prefix api test && npm --prefix app run test:unit",
     "e2e": "npm --prefix app run test:e2e",
-    "tunel": "cloudflared tunnel --url http://localhost:3333"
+    "tunel": "cloudflared tunnel --url http://localhost:3333",
+    "android:sync": "npm --prefix app run android:sync",
+    "android:abrir": "npm --prefix app run android:abrir"
   }
 }

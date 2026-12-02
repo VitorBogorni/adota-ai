@@ -10,9 +10,31 @@ const QUALIDADE = 0.8;
 
 export type OrigemFoto = 'camera' | 'galeria';
 
+/** A pessoa (ou o aparelho) não liberou a câmera ou as fotos para o app. */
+export class ErroPermissaoCamera extends Error {
+  constructor(origem: OrigemFoto) {
+    super(
+      origem === 'camera'
+        ? 'O app não tem permissão para usar a câmera. Libere em Configurações > Apps > Adota Aí > Permissões.'
+        : 'O app não tem permissão para abrir as fotos. Libere em Configurações > Apps > Adota Aí > Permissões.',
+    );
+    this.name = 'ErroPermissaoCamera';
+  }
+}
+
+function mensagemDe(erro: unknown): string {
+  return erro instanceof Error ? erro.message : String(erro);
+}
+
 function foiCancelado(erro: unknown): boolean {
-  const mensagem = erro instanceof Error ? erro.message : String(erro);
-  return /cancel/i.test(mensagem);
+  return /cancel/i.test(mensagemDe(erro));
+}
+
+/** Android: "User denied access to camera"; navegador: NotAllowedError / "Permission denied". */
+function foiNegado(erro: unknown): boolean {
+  return (
+    (erro instanceof DOMException && erro.name === 'NotAllowedError') || /denied|permission/i.test(mensagemDe(erro))
+  );
 }
 
 async function paraDataUrl(caminho: string): Promise<string> {
@@ -32,7 +54,7 @@ async function paraDataUrl(caminho: string): Promise<string> {
 /**
  * Tira ou escolhe uma foto.
  * @returns a foto em data URL, ou null se o usuário desistiu.
- * @throws Error se a câmera falhou (sem permissão, sem câmera...).
+ * @throws ErroPermissaoCamera se a permissão foi negada; Error se a câmera falhou de outro jeito.
  */
 export async function obterFoto(origem: OrigemFoto): Promise<string | null> {
   try {
@@ -58,6 +80,7 @@ export async function obterFoto(origem: OrigemFoto): Promise<string | null> {
     if (!caminho) return null;
     return await paraDataUrl(caminho);
   } catch (erro) {
+    if (foiNegado(erro)) throw new ErroPermissaoCamera(origem);
     if (foiCancelado(erro)) return null;
     throw erro;
   }

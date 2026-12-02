@@ -35,6 +35,7 @@ import { avisar } from '../components/avisos';
 import { dataBr, formatarTelefone, idadeTexto } from '../domain/formatacao';
 import type { Pet, StatusPet } from '../domain/pet';
 import { ESPECIES, PORTES, SEXOS, STATUS } from '../domain/pet';
+import { idDaRota } from '../domain/rotas';
 import { useAoVoltarParaTela } from '../hooks/use-ao-voltar-para-tela';
 import { ErroApi } from '../services/http';
 import { alterarStatus, buscarPet, excluirPet } from '../services/pets-service';
@@ -44,8 +45,10 @@ function comoErroApi(e: unknown): ErroApi {
 }
 
 export default function DetalhePetPage(): React.JSX.Element {
+  // A tela se basta com o ID da URL: link direto, notificação ou "recarregar" abrem o pet
+  // buscando na API, sem depender do objeto que a lista tinha na memória.
   const { id } = useParams<{ id: string }>();
-  const idPet = Number(id);
+  const idPet = idDaRota(id);
   const router = useIonRouter();
   const [mostrarAlerta] = useIonAlert();
   const [mostrarCarregando, esconderCarregando] = useIonLoading();
@@ -60,6 +63,7 @@ export default function DetalhePetPage(): React.JSX.Element {
 
   // GET /pets/:id
   useEffect(() => {
+    if (idPet === null) return; // endereço inválido: a tela mostra "não encontrado"
     let atual = true;
     buscarPet(idPet).then(
       (encontrado) => {
@@ -172,6 +176,9 @@ export default function DetalhePetPage(): React.JSX.Element {
   }
 
   function conteudo() {
+    if (idPet === null) {
+      return <EstadoErro titulo="Pet não encontrado" mensagem="O endereço não é de um pet válido." />;
+    }
     if (!pet && carregando) {
       return (
         <div aria-busy="true" aria-label="Carregando pet">
@@ -205,7 +212,7 @@ export default function DetalhePetPage(): React.JSX.Element {
             <IonCardContent>
               Não foi possível atualizar os dados. {erro.message}
               <div>
-                <IonButton fill="solid" color="light" size="small" onClick={carregar} disabled={carregando}>
+                <IonButton fill="solid" color="light" onClick={carregar} disabled={carregando}>
                   Tentar novamente
                 </IonButton>
               </div>

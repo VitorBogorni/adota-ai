@@ -1,5 +1,7 @@
 // Navegação: 3 abas (Pets, Cadastrar, Servidor) e as telas de detalhe e edição,
-// que ficam na pilha da aba Pets. Aqui também liga a sincronização da fila de envio.
+// que ficam na pilha da aba Pets. Cada aba guarda a própria pilha: abrir o pet 8,
+// ir para Servidor e voltar para Pets mostra o pet 8 de novo.
+// Aqui também ligam a sincronização da fila de envio e os links externos (deep links).
 
 import {
   IonApp,
@@ -16,6 +18,7 @@ import { IonReactRouter } from '@ionic/react-router';
 import { addCircleOutline, paw, serverOutline } from 'ionicons/icons';
 import { Navigate, Route } from 'react-router-dom';
 
+import AbrirPorLink from './components/AbrirPorLink';
 import { useFila } from './hooks/use-fila';
 import { useSincronizacaoDaFila } from './hooks/use-sincronizacao';
 import DetalhePetPage from './pages/DetalhePetPage';
@@ -46,7 +49,11 @@ import '@ionic/react/css/palettes/dark.system.css';
 import './theme/variables.css';
 import './theme/app.css';
 
-setupIonicReact();
+setupIonicReact({
+  // Navegação acessível: ao abrir uma tela, o foco vai para o título dela (h1) ou para o
+  // cabeçalho, e o leitor de tela anuncia onde a pessoa chegou.
+  focusManagerPriority: ['heading', 'banner'],
+});
 
 const App: React.FC = () => {
   useSincronizacaoDaFila();
@@ -55,6 +62,7 @@ const App: React.FC = () => {
   return (
     <IonApp>
       <IonReactRouter>
+        <AbrirPorLink />
         <IonTabs>
           <IonRouterOutlet>
             <Route path="/pets" element={<ListaPetsPage />} />

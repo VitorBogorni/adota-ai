@@ -29,7 +29,7 @@ import { useParams } from 'react-router-dom';
 
 import { lerJson, remover, salvarJson } from '../adapters/armazenamento';
 import type { OrigemFoto } from '../adapters/camera';
-import { obterFoto } from '../adapters/camera';
+import { ErroPermissaoCamera, obterFoto } from '../adapters/camera';
 import { vibrarErro, vibrarSucesso } from '../adapters/vibracao';
 import EstadoErro from '../components/EstadoErro';
 import FotoPet from '../components/FotoPet';
@@ -39,6 +39,9 @@ import { gerarIdCliente } from '../domain/fila';
 import { formatarTelefone, hojeIso, petParaForm } from '../domain/formatacao';
 import type { FormPet, PetEntrada } from '../domain/pet';
 import { ESPECIES, FORM_VAZIO, PORTES, SEXOS } from '../domain/pet';
+import type { Rascunho } from '../domain/rascunho';
+import { decidirRascunho, formVazio } from '../domain/rascunho';
+import { idDaRota } from '../domain/rotas';
 import type { CampoPet, ErrosPet } from '../domain/validacao-pet';
 import { LIMITES, ORDEM_CAMPOS, validarCampo, validarFormPet } from '../domain/validacao-pet';
 import { enfileirar } from '../services/fila-envio';
@@ -46,18 +49,6 @@ import { ErroApi } from '../services/http';
 import { atualizarPet, buscarPet, criarPet } from '../services/pets-service';
 
 const CHAVE_RASCUNHO = 'rascunho-novo-pet';
-
-interface Rascunho {
-  form: FormPet;
-  foto: string | null;
-  salvoEm: string;
-  /** O mesmo cadastro mantém o mesmo id mesmo se o app for fechado. */
-  idCliente?: string;
-}
-
-function formVazio(form: FormPet, foto: string | null): boolean {
-  return !foto && JSON.stringify(form) === JSON.stringify(FORM_VAZIO);
-}
 
 /** A API chama a idade de "idadeAnos"; o formulário, de "idade". */
 function errosDoServidor(erros: Record<string, string>): ErrosPet {
@@ -72,7 +63,8 @@ function errosDoServidor(erros: Record<string, string>): ErrosPet {
 export default function FormPetPage(): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
   const edicao = id !== undefined;
-  const idPet = Number(id);
+  // O pet é buscado pelo ID da URL; /pets/abc/editar nem chega a consultar a API.
+  const idPet = idDaRota(id);
   const router = useIonRouter();
   const [mostrarAlerta] = useIonAlert();
 
@@ -97,12 +89,16 @@ export default function FormPetPage(): React.JSX.Element {
 
   const [rascunhoPronto, setRascunhoPronto] = useState(edicao);
   const [rascunhoSalvoEm, setRascunhoSalvoEm] = useState<string | null>(null);
+  // Vira true no primeiro campo alterado. Ref, e não estado, porque quem lê é a resposta
+  // assíncrona do Preferences, que precisa do valor de agora, não do valor de quando a
+  // leitura começou.
+  const usuarioJaMexeu = useRef(false);
 
   // Edição: carrega o pet
   const [versaoCarga, setVersaoCarga] = useState(0);
 
   useEffect(() => {
-    if (!edicao) return;
+    if (!edicao || idPet === null) return; // endereço inválido: a tela mostra "não encontrado"
     let atual = true;
     buscarPet(idPet).then(
       (pet) => {
@@ -129,21 +125,35 @@ export default function FormPetPage(): React.JSX.Element {
     setVersaoCarga((v) => v + 1);
   }
 
+  function aplicarRascunho(r: Rascunho) {
+    setForm({ ...FORM_VAZIO, ...r.form });
+    setFotoNova(r.foto);
+    setRascunhoSalvoEm(r.salvoEm);
+    if (r.idCliente) setIdCliente(r.idCliente);
+  }
+
   // Cadastro: restaura o rascunho
   useEffect(() => {
     if (edicao) return;
     let cancelado = false;
     void lerJson<Rascunho>(CHAVE_RASCUNHO).then((r) => {
       if (cancelado) return;
-      if (r && !formVazio(r.form, r.foto)) {
-        setForm({ ...FORM_VAZIO, ...r.form });
-        setFotoNova(r.foto);
-        setRascunhoSalvoEm(r.salvoEm);
-        if (r.idCliente) setIdCliente(r.idCliente);
+      // A leitura é assíncrona: a pessoa pode ter começado a digitar enquanto ela acontecia.
+      const decisao = decidirRascunho(r, usuarioJaMexeu.current);
+      if (decisao.acao === 'restaurar') {
+        aplicarRascunho(decisao.rascunho);
         void avisar({
           mensagem: 'Rascunho restaurado: o cadastro anterior não tinha sido enviado.',
           tipo: 'info',
           acao: { texto: 'Descartar', aoClicar: () => void descartar() },
+        });
+      } else if (decisao.acao === 'oferecer') {
+        // Não passa por cima do que acabou de ser digitado; o rascunho fica na memória
+        // para o botão "Recuperar".
+        void avisar({
+          mensagem: 'Havia um rascunho salvo. Como você já começou a digitar, ele não foi colocado por cima.',
+          tipo: 'info',
+          acao: { texto: 'Recuperar', aoClicar: () => aplicarRascunho(decisao.rascunho) },
         });
       }
       setRascunhoPronto(true);
@@ -173,6 +183,7 @@ export default function FormPetPage(): React.JSX.Element {
 
   // Campos
   function alterar<C extends CampoPet>(campo: C, valor: FormPet[C]) {
+    usuarioJaMexeu.current = true;
     setForm((f) => ({ ...f, [campo]: valor }));
     setErrosServidor((e) => ({ ...e, [campo]: undefined }));
     setMensagem(null);
@@ -191,11 +202,19 @@ export default function FormPetPage(): React.JSX.Element {
     return erroDe(campo) ? 'campo ion-invalid ion-touched' : 'campo';
   }
 
+  /** Leva o foco ao campo com erro: o leitor de tela anuncia o campo e a mensagem dele. */
   function irParaCampo(campo: CampoPet) {
     const el = document.getElementById(`campo-${campo}`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const entrada = el?.matches('ion-input, ion-textarea') ? (el as HTMLIonInputElement) : null;
-    void entrada?.setFocus();
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el.matches('ion-input, ion-textarea')) {
+      void (el as HTMLIonInputElement).setFocus();
+    } else if (el.matches('ion-select')) {
+      // O ion-select não tem setFocus público; o foco vai no botão dele, que abre as opções.
+      el.shadowRoot?.querySelector<HTMLElement>('button')?.focus();
+    } else {
+      void el.querySelector<HTMLIonRadioGroupElement>('ion-radio-group')?.setFocus();
+    }
   }
 
   // Foto
@@ -204,11 +223,17 @@ export default function FormPetPage(): React.JSX.Element {
     try {
       const foto = await obterFoto(origem);
       if (foto) {
+        usuarioJaMexeu.current = true;
         setFotoNova(foto);
         setRemoverFoto(false);
       }
-    } catch {
-      setAvisoFoto('Foto não anexada. Você pode continuar sem foto.');
+    } catch (e) {
+      // Sem foto o cadastro continua: a câmera é um extra, não um bloqueio.
+      setAvisoFoto(
+        e instanceof ErroPermissaoCamera
+          ? `${e.message} Você pode continuar sem foto.`
+          : 'Foto não anexada. Você pode continuar sem foto.',
+      );
     }
   }
 
@@ -245,7 +270,9 @@ export default function FormPetPage(): React.JSX.Element {
 
   // Enviar
   async function salvar() {
+    // Um envio por vez: o segundo toque no botão não manda o pet duas vezes.
     if (enviandoAgora.current) return;
+    if (edicao && idPet === null) return;
     setMensagem(null);
 
     const resultado = validarFormPet(form);
@@ -269,7 +296,7 @@ export default function FormPetPage(): React.JSX.Element {
     enviandoAgora.current = true;
     setEnviando(true);
     try {
-      const pet = edicao ? await atualizarPet(idPet, corpo) : await criarPet(corpo);
+      const pet = idPet !== null ? await atualizarPet(idPet, corpo) : await criarPet(corpo);
       vibrarSucesso();
       void avisar({ mensagem: edicao ? 'Alterações salvas.' : `${pet.nome} foi cadastrado!`, tipo: 'sucesso' });
       if (edicao) {
@@ -341,6 +368,9 @@ export default function FormPetPage(): React.JSX.Element {
   const titulo = edicao ? `Editar ${nomeOriginal || 'pet'}` : 'Cadastrar pet';
 
   function corpoDaTela() {
+    if (edicao && idPet === null) {
+      return <EstadoErro titulo="Pet não encontrado" mensagem="O endereço não é de um pet válido." />;
+    }
     if (edicao && carregandoPet) {
       return (
         <div className="estado" aria-busy="true">
@@ -442,6 +472,7 @@ export default function FormPetPage(): React.JSX.Element {
           <IonRadioGroup
             aria-labelledby="rotulo-sexo"
             aria-describedby={erroDe('sexo') ? 'erro-sexo' : undefined}
+            aria-invalid={erroDe('sexo') ? true : undefined}
             value={form.sexo}
             onIonChange={(e) => {
               alterar('sexo', e.detail.value);

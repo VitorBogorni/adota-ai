@@ -4,6 +4,12 @@
 
 import { Preferences } from '@capacitor/preferences';
 
+/**
+ * @returns o texto guardado, ou null se a chave não existe.
+ * Atenção: "" (texto vazio) é um valor guardado, diferente de null. Por isso quem lê
+ * compara com null (value !== null, value ?? padrão) e não usa if (value), que trataria
+ * o texto vazio como "não tem nada".
+ */
 export async function lerTexto(chave: string): Promise<string | null> {
   const { value } = await Preferences.get({ key: chave });
   return value;
@@ -15,8 +21,9 @@ export async function salvarTexto(chave: string, valor: string): Promise<void> {
 
 export async function lerJson<T>(chave: string): Promise<T | null> {
   const texto = await lerTexto(chave);
-  if (!texto) return null;
+  if (texto === null) return null;
   try {
+    // JSON.parse('') lança erro: texto vazio ou corrompido cai no catch e vira null.
     return JSON.parse(texto) as T;
   } catch {
     return null;

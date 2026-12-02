@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
 
-const API = 'http://localhost:3334';
+const API = `http://localhost:${process.env.E2E_PORTA_API ?? '3334'}`;
 
 // APIs públicas das sugestões de raça: respostas fixas, para o teste não depender da internet.
 const CORS = { 'Access-Control-Allow-Origin': '*' };
@@ -76,6 +76,9 @@ test('formulário: aponta obrigatórios e regras, depois cadastra (POST)', async
   await expect(page.getByTestId('status-envio')).toHaveText('Corrija os 8 campos destacados.');
   await expect(page.getByText('Informe o nome.')).toBeVisible();
   await expect(page.getByText('Escolha a espécie.')).toBeVisible();
+  // Acessibilidade: o foco vai para o primeiro campo com erro (o leitor de tela anuncia).
+  await expect(campo(page, 'nome')).toBeFocused();
+  await expect(campo(page, 'nome')).toHaveAttribute('aria-invalid', 'true');
 
   // Regras adicionais: tamanho, formato e intervalo.
   await campo(page, 'nome').fill('B');
@@ -236,4 +239,81 @@ test('rascunho: o cadastro não enviado volta depois de recarregar a página', a
   await page.getByRole('button', { name: 'Limpar' }).click();
   await page.locator('ion-alert button', { hasText: 'Limpar' }).click();
   await expect(campo(page, 'nome')).toHaveValue('');
+});
+
+test('link direto: /pets/8 abre o pet pelo ID, sem passar pela lista', async ({ page }) => {
+  // Como uma notificação ou um link compartilhado: nada na memória, só o ID na URL.
+  await page.goto('/pets/8');
+  await expect(page.locator('h1', { hasText: 'Caramelo' })).toBeVisible();
+
+  // ID que não existe: a API responde 404 e a tela explica.
+  await page.goto('/pets/999');
+  await expect(page.getByText('Pet não encontrado')).toBeVisible();
+
+  // Endereço que nem é um ID: a tela recusa sem consultar a API.
+  const pedidos: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(API)) pedidos.push(r.url());
+  });
+  await page.goto('/pets/abc');
+  await expect(page.getByText('Pet não encontrado')).toBeVisible();
+  expect(pedidos.filter((u) => u.includes('/pets/abc'))).toHaveLength(0);
+});
+
+test('abas: cada aba guarda a própria pilha de navegação', async ({ page }) => {
+  await abrirLista(page);
+  await page.getByTestId('pet-3').click();
+  await expect(page.locator('h1', { hasText: 'Pipoca' })).toBeVisible();
+  // Navegação acessível: depois da transição, o foco está na tela nova (no título h1,
+  // ou no cabeçalho se os dados ainda estavam chegando), não preso na lista que saiu.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const ativo = document.activeElement;
+        const tela = ativo?.closest('.ion-page');
+        return tela?.querySelector('h1')?.textContent ?? tela?.querySelector('ion-title')?.textContent ?? '';
+      }),
+    )
+    .toBe('Pipoca');
+
+  // Vai para outra aba e volta: a aba Pets continua no pet 3, não na lista.
+  await page.locator('ion-tab-button', { hasText: 'Servidor' }).click();
+  await expect(page).toHaveURL(/\/servidor$/);
+  await page.locator('ion-tab-button', { hasText: 'Pets' }).click();
+  await expect(page).toHaveURL(/\/pets\/3$/);
+  await expect(page.locator('h1', { hasText: 'Pipoca' })).toBeVisible();
+
+  // Voltar (pilha) leva à lista.
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(page).toHaveURL(/\/pets$/);
+});
+
+test('fila de envio (durante o envio): formulário bloqueado; a conexão cai no meio e nada se perde', async ({
+  page,
+}) => {
+  let liberar = (): void => undefined;
+  const queda = new Promise<void>((resolver) => {
+    liberar = resolver;
+  });
+  await page.route(`${API}/pets`, async (rota) => {
+    if (rota.request().method() !== 'POST') return rota.continue();
+    await queda;
+    await rota.abort('connectionreset'); // a conexão cai antes de o servidor receber
+  });
+
+  await page.goto('/novo');
+  await preencherGato(page, 'Bolota');
+  await page.getByRole('button', { name: 'Cadastrar pet' }).click();
+
+  // Enquanto envia: botão e campos desabilitados, e o botão diz o que está acontecendo.
+  const botao = page.getByRole('button', { name: 'Enviando…' });
+  await expect(botao).toBeVisible();
+  await expect(botao).toBeDisabled();
+  await expect(campo(page, 'nome')).toBeDisabled();
+
+  liberar();
+  // O cadastro não sumiu: foi para a fila do aparelho, e o servidor não recebeu nada.
+  await expect(page.getByTestId('status-envio')).toContainText('Bolota ficou na fila deste aparelho');
+  expect(await buscarNaApi(page, 'Bolota')).toHaveLength(0);
+  await expect(page.locator('ion-tab-button', { hasText: 'Pets' }).locator('ion-badge')).toHaveText('1');
 });

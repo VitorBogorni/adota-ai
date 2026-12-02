@@ -109,6 +109,21 @@ describe('pets-service', () => {
     expect(erro.temporario).toBe(false);
   });
 
+  it('500 não faz o fetch lançar erro: o serviço confere response.ok e lança ele mesmo', async () => {
+    const resposta500 = respostaJson(500, { mensagem: 'Erro interno.' });
+    // O fetch "deu certo" (resolveu com uma Response): a falha está só no status.
+    expect(resposta500.ok).toBe(false);
+    fetchFalso.mockResolvedValue(resposta500);
+
+    await expect(listarPets()).rejects.toThrow('Erro interno.');
+    const erro = (await criarPet(ENTRADA).catch((e: unknown) => e)) as ErroApi;
+    expect(erro).toBeInstanceOf(ErroApi);
+    expect(erro.tipo).toBe('servidor');
+    expect(erro.status).toBe(500);
+    // Falha do servidor é temporária: o app oferece "Tentar novamente" / fila de envio.
+    expect(erro.temporario).toBe(true);
+  });
+
   it('404 vira "nao-encontrado"; 502 do túnel vira "servidor"; HTML vira "resposta-invalida"', async () => {
     fetchFalso.mockResolvedValueOnce(respostaJson(404, { mensagem: 'Pet não encontrado.' }));
     expect(((await excluirPet(99).catch((e: unknown) => e)) as ErroApi).tipo).toBe('nao-encontrado');
