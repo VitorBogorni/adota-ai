@@ -4,10 +4,10 @@ const config: CapacitorConfig = {
   appId: 'br.com.adotaai.app',
   appName: 'Adota Aí',
   webDir: 'dist',
-  android: {
-    // A API da apresentação roda em http (computador na rede local ou emulador),
-    // e o app roda em https://localhost dentro do WebView: sem isto o Android bloqueia.
-    allowMixedContent: true,
+  server: {
+    // A API roda em http (computador na rede local ou emulador). Com o app em
+    // https://localhost, o Android bloqueia as fotos vindas de http.
+    androidScheme: 'http',
   },
 };
 
