@@ -5,7 +5,10 @@
 
 import type { UseIonRouterResult } from '@ionic/react';
 
-type Roteador = Pick<UseIonRouterResult, 'canGoBack' | 'goBack' | 'push' | 'routeInfo'>;
+/** Só o que a função usa do useIonRouter() (assim o teste não precisa montar um RouteInfo inteiro). */
+type Roteador = Pick<UseIonRouterResult, 'canGoBack' | 'goBack' | 'push'> & {
+  routeInfo: Pick<UseIonRouterResult['routeInfo'], 'pushedByRoute'>;
+};
 
 /** Volta para a tela que abriu esta; se não houver uma, vai para `rota` como nova raiz. */
 export function voltarOuIr(router: Roteador, rota: string): void {
