@@ -31,13 +31,16 @@ if not defined AVD (
 rem API numa janela separada, se ainda nao estiver rodando na porta 3333.
 netstat -ano | findstr /r /c:":3333 .*LISTENING" >nul || start "API Adota Ai" cmd /k npm run api
 
-rem Emulador, se ainda nao estiver ligado.
+rem Emulador, se ainda nao estiver ligado. Antes, calcula o tamanho da janela pela altura
+rem da tela: sozinho, o emulador abre a janela cortada em notebook com zoom do Windows.
+set "AVDDIR=%USERPROFILE%\.android\avd\%AVD%.avd"
 "%ADB%" get-state >nul 2>&1 || (
   echo Ligando o emulador %AVD%...
-  start "" "%EMU%" -avd %AVD% -camera-back emulated -camera-front emulated
+  if exist "%AVDDIR%\config.ini" powershell -NoProfile -Command "$d=$env:AVDDIR; $c=Get-Content (Join-Path $d 'config.ini'); $w=[int](($c -match '^hw\.lcd\.width')[0] -split '=')[1]; $h=[int](($c -match '^hw\.lcd\.height')[0] -split '=')[1]; Add-Type -AssemblyName System.Windows.Forms; $a=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $e=[math]::Min(1.0, ($a.Height - 100) / $h); $x=[int](($a.Width - $w * $e) / 2); $f=Join-Path $d 'emulator-user.ini'; $r=@(); if (Test-Path $f) { $r=@(Get-Content $f | Where-Object { $_ -notmatch '^window\.' }) }; $s=$e.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture); Set-Content $f (@(('window.x = ' + $x), 'window.y = 20', ('window.scale = ' + $s)) + $r)"
+  start "" "%EMU%" -avd %AVD% -no-boot-anim -no-audio -camera-back emulated
 )
 "%ADB%" wait-for-device
-echo Esperando o Android terminar de iniciar...
+echo Esperando o Android terminar de iniciar (a primeira vez demora uns minutos)...
 :espera
 "%ADB%" shell getprop sys.boot_completed 2>nul | findstr "1" >nul || (ping -n 4 127.0.0.1 >nul & goto espera)
 

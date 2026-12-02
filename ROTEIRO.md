@@ -17,9 +17,9 @@ A apresentação tem 8 slides (`Apresentacao-Adota-Ai.pdf`) e serve às falas do
 
 Todos devem saber responder às perguntas do fim deste arquivo: o critério "domínio da solução" vale para o grupo.
 
-## Hoje (01/12): teste no aparelho
+## Antes de apresentar: teste no aparelho
 
-Nada disso foi testado num celular ainda. Leva uns 20 minutos e evita surpresa amanhã. Sem celular Android à mão, dá para fazer quase tudo no emulador (`abrir-emulador.bat`); a câmera dele mostra uma sala virtual.
+Nada disso foi testado num celular ainda. Leva uns 20 minutos e evita surpresa na hora. A demonstração deve ser no celular; o emulador (`abrir-emulador.bat`) fica de reserva, porque precisa de uns 2 GB de memória livre no computador. A câmera dele mostra uma sala virtual.
 
 1. Instalar o `Adota-Ai.apk` no celular que vai para a apresentação. Na aba **Servidor**, apontar para o computador e tocar em **Salvar e testar** até dar "Conectado!".
 2. **Câmera:** "Tirar foto". O Android pede permissão; aceitar e fotografar. Repetir **negando** a permissão: tem que aparecer "Foto não anexada. Você pode continuar sem foto." e o formulário seguir. Testar também "Galeria" e cancelar a câmera no meio.

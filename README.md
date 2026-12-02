@@ -30,7 +30,7 @@ No Chrome, F12 e o ícone de celular mostram o app como num telefone. `npm run a
 
 ### No emulador Android
 
-Com o Android SDK instalado (emulador e um aparelho virtual criado), dê dois cliques em `abrir-emulador.bat`. Ele abre a API numa janela, liga o emulador, instala o APK e abre o app. No emulador o app já aponta para `http://10.0.2.2:3333`, que é o computador.
+Com o Android SDK instalado (emulador e um aparelho virtual criado), dê dois cliques em `abrir-emulador.bat`. Ele abre a API numa janela, liga o emulador, instala o APK e abre o app. No emulador o app já aponta para `http://10.0.2.2:3333`, que é o computador. O script ajusta a janela à altura da tela. O emulador precisa de uns 2 GB de memória livre: com pouca memória ele fica lento, então vale fechar programas pesados antes.
 
 ### Gerar o APK
 
