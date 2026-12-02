@@ -39,7 +39,7 @@ rem Emulador, se ainda nao estiver ligado.
 "%ADB%" wait-for-device
 echo Esperando o Android terminar de iniciar...
 :espera
-"%ADB%" shell getprop sys.boot_completed 2>nul | findstr "1" >nul || (timeout /t 3 >nul & goto espera)
+"%ADB%" shell getprop sys.boot_completed 2>nul | findstr "1" >nul || (ping -n 4 127.0.0.1 >nul & goto espera)
 
 echo Instalando o app...
 "%ADB%" install -r "Adota-Ai.apk"
@@ -47,4 +47,4 @@ echo Instalando o app...
 echo.
 echo Pronto. O app usa a API em http://10.0.2.2:3333 (o computador, visto do emulador).
 echo Pode fechar esta janela. Para desligar a API, feche a janela "API Adota Ai".
-timeout /t 10
+pause
