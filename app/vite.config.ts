@@ -1,6 +1,6 @@
 import legacy from '@vitejs/plugin-legacy';
 import react from '@vitejs/plugin-react';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -45,9 +45,40 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * No `vite preview` (o servidor do site), o APK sai como download: o preview manda o .apk
+ * sem tipo nenhum e o Chrome do Android abre uma página em branco em vez de baixar.
+ */
+function downloadDoApk(): Plugin {
+  const NOME = 'Adota-Ai.apk';
+  return {
+    name: 'adota-ai-download-apk',
+    configurePreviewServer(server) {
+      const arquivo = path.resolve(server.config.root, server.config.build.outDir, NOME);
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.split('?')[0] !== `/${NOME}` || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        let tamanho: number;
+        try {
+          tamanho = statSync(arquivo).size;
+        } catch {
+          return next(); // sem APK no dist: segue o preview normal
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Disposition': `attachment; filename="${NOME}"`,
+          'Content-Length': tamanho,
+          'Cache-Control': 'no-cache',
+        });
+        if (req.method === 'HEAD') res.end();
+        else createReadStream(arquivo).pipe(res);
+      });
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), legacy(), serviceWorker()],
+  plugins: [react(), legacy(), serviceWorker(), downloadDoApk()],
   // Versão do app (package.json), mostrada na aba Conta.
   define: { __VERSAO_APP__: JSON.stringify(version) },
   test: {
