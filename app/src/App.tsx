@@ -29,6 +29,7 @@ import { Navigate, Route, useLocation } from 'react-router-dom';
 import AbrirPorLink from './components/AbrirPorLink';
 import SessaoProvider from './components/SessaoProvider';
 import type { Usuario } from './domain/conta';
+import { redirecionamento } from './domain/rotas';
 import { useFila } from './hooks/use-fila';
 import { guardarDestino, useSessao } from './hooks/use-sessao';
 import { useSincronizacaoDaFila } from './hooks/use-sincronizacao';
@@ -71,22 +72,23 @@ setupIonicReact({
   focusManagerPriority: ['heading', 'banner'],
 });
 
-/** Tela fora da área pública sem login: guarda o destino e manda para o Entrar. */
-function IrParaEntrar(): React.JSX.Element {
-  const { pathname } = useLocation();
-  guardarDestino(pathname);
-  return <Navigate to="/entrar" replace />;
-}
+// URL que não é de uma tela da área: o redirecionamento acontece aqui, FORA do
+// IonRouterOutlet (o porquê está em redirecionamento(), domain/rotas.ts).
 
 function AreaPublica(): React.JSX.Element {
+  const { pathname } = useLocation();
+  const destino = redirecionamento(pathname, 'publica');
+  if (destino !== null) {
+    // Tela da conta sem login: depois de entrar, o app volta para ela.
+    if (destino === '/entrar') guardarDestino(pathname);
+    return <Navigate to={destino} replace />;
+  }
   return (
     <IonRouterOutlet>
       <Route path="/adotar" element={<AdotarPage />} />
       <Route path="/adotar/:id" element={<PetAdocaoPage />} />
       <Route path="/entrar" element={<EntrarPage />} />
       <Route path="/criar-conta" element={<CriarContaPage />} />
-      <Route path="/" element={<Navigate to="/adotar" replace />} />
-      <Route path="*" element={<IrParaEntrar />} />
     </IonRouterOutlet>
   );
 }
@@ -95,6 +97,9 @@ function AreaLogada({ usuario }: { usuario: Usuario }): React.JSX.Element {
   useSincronizacaoDaFila();
   const fila = useFila();
   const admin = usuario.papel === 'admin';
+  const { pathname } = useLocation();
+  const destino = redirecionamento(pathname, admin ? 'admin' : 'cliente');
+  if (destino !== null) return <Navigate to={destino} replace />;
 
   return (
     <>
@@ -108,10 +113,9 @@ function AreaLogada({ usuario }: { usuario: Usuario }): React.JSX.Element {
           <Route path="/pets/:id/editar" element={<FormPetPage />} />
           <Route path="/novo" element={<FormPetPage />} />
           <Route path="/conta" element={<ContaPage />} />
-          {/* Sempre registrada: o IonRouterOutlet não aceita filho vazio ({admin && ...} = false). */}
-          <Route path="/contas" element={admin ? <ContasPage /> : <Navigate to="/pets" replace />} />
-          <Route path="/" element={<Navigate to="/pets" replace />} />
-          <Route path="*" element={<Navigate to="/pets" replace />} />
+          {/* Sempre registrada: o IonRouterOutlet não aceita filho vazio ({admin && ...} = false).
+              Quem não é admin nem chega aqui: redirecionamento() manda para /pets. */}
+          <Route path="/contas" element={<ContasPage />} />
         </IonRouterOutlet>
         <IonTabBar slot="bottom" id="barra-abas">
           <IonTabButton tab="adotar" href="/adotar">

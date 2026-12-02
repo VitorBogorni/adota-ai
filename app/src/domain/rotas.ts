@@ -13,6 +13,36 @@ export function idDaRota(texto: string | undefined): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+/** Telas de cada área do app (o ID do pet pode ser qualquer texto: a tela diz "não encontrado"). */
+const TELAS_PUBLICAS = [/^\/adotar$/, /^\/adotar\/[^/]+$/, /^\/entrar$/, /^\/criar-conta$/];
+const TELAS_LOGADAS = [
+  /^\/adotar$/,
+  /^\/adotar\/[^/]+$/,
+  /^\/pets$/,
+  /^\/pets\/[^/]+$/,
+  /^\/pets\/[^/]+\/editar$/,
+  /^\/novo$/,
+  /^\/conta$/,
+];
+
+export type Area = 'publica' | 'cliente' | 'admin';
+
+/**
+ * Para onde mandar uma URL que não é de uma tela da área; null = a URL é de uma tela.
+ *   sem login: "/" → /adotar; telas da conta (/pets, /novo…) e desconhecidas → /entrar
+ *   com login: "/", desconhecidas e /contas (quem não é admin) → /pets
+ * O App redireciona ANTES do IonRouterOutlet: uma rota "*" com <Navigate> lá dentro fica
+ * montada (escondida) na pilha do Ionic e, como "*" casa com qualquer URL, dispara de novo
+ * a cada navegação (o app voltava sozinho para o Entrar).
+ */
+export function redirecionamento(caminho: string, area: Area): string | null {
+  const c = caminho.replace(/\/+$/, '') || '/';
+  const telas = area === 'publica' ? TELAS_PUBLICAS : TELAS_LOGADAS;
+  if (telas.some((r) => r.test(c)) || (area === 'admin' && c === '/contas')) return null;
+  if (area === 'publica') return c === '/' ? '/adotar' : '/entrar';
+  return '/pets';
+}
+
 /** Telas que um link externo pode abrir. */
 const ROTAS_PERMITIDAS = [
   /^\/adotar$/,

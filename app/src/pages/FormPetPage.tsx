@@ -30,6 +30,7 @@ import { useParams } from 'react-router-dom';
 import { lerJson, remover, salvarJson } from '../adapters/armazenamento';
 import type { OrigemFoto } from '../adapters/camera';
 import { ErroPermissaoCamera, obterFoto } from '../adapters/camera';
+import { voltarOuIr } from '../adapters/navegacao';
 import { vibrarErro, vibrarSucesso } from '../adapters/vibracao';
 import EstadoErro from '../components/EstadoErro';
 import FotoPet from '../components/FotoPet';
@@ -298,8 +299,7 @@ export default function FormPetPage(): React.JSX.Element {
       vibrarSucesso();
       void avisar({ mensagem: edicao ? 'Alterações salvas.' : `${pet.nome} foi cadastrado!`, tipo: 'sucesso' });
       if (edicao) {
-        if (router.canGoBack()) router.goBack();
-        else router.push(`/pets/${pet.id}`, 'root', 'replace');
+        voltarOuIr(router, `/pets/${pet.id}`);
       } else {
         await descartar();
         router.push(`/pets/${pet.id}`, 'forward', 'replace');

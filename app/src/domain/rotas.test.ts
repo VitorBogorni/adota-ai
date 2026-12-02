@@ -1,6 +1,35 @@
 import { describe, expect, it } from 'vitest';
 
-import { idDaRota, rotaDoLink, rotaParaAbrir } from './rotas';
+import { idDaRota, redirecionamento, rotaDoLink, rotaParaAbrir } from './rotas';
+
+describe('redirecionamento (URL fora das telas da área)', () => {
+  it('sem login: catálogo, Entrar e Criar conta abrem; "/" vai para o catálogo', () => {
+    for (const c of ['/adotar', '/adotar/8', '/entrar', '/criar-conta', '/adotar/']) {
+      expect(redirecionamento(c, 'publica')).toBeNull();
+    }
+    expect(redirecionamento('/', 'publica')).toBe('/adotar');
+  });
+
+  it('sem login: telas da conta e desconhecidas vão para o Entrar', () => {
+    for (const c of ['/pets', '/pets/1', '/novo', '/conta', '/contas', '/xyz']) {
+      expect(redirecionamento(c, 'publica')).toBe('/entrar');
+    }
+  });
+
+  it('com login: telas da conta abrem; "/", Entrar e desconhecidas vão para os pets', () => {
+    for (const c of ['/adotar', '/adotar/8', '/pets', '/pets/9', '/pets/9/editar', '/novo', '/conta']) {
+      expect(redirecionamento(c, 'cliente')).toBeNull();
+    }
+    for (const c of ['/', '/entrar', '/criar-conta', '/xyz']) {
+      expect(redirecionamento(c, 'cliente')).toBe('/pets');
+    }
+  });
+
+  it('a aba Contas é só do administrador', () => {
+    expect(redirecionamento('/contas', 'admin')).toBeNull();
+    expect(redirecionamento('/contas', 'cliente')).toBe('/pets');
+  });
+});
 
 describe('idDaRota', () => {
   it('aceita o número que veio na URL', () => {

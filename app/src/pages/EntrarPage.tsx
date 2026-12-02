@@ -6,6 +6,7 @@ import { heartOutline, logInOutline, paw, personAddOutline } from 'ionicons/icon
 import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 
+import { voltarOuIr } from '../adapters/navegacao';
 import { vibrarErro } from '../adapters/vibracao';
 import CampoSenha from '../components/CampoSenha';
 import type { CampoEntrada, Erros } from '../domain/conta';
@@ -146,12 +147,7 @@ export default function EntrarPage(): React.JSX.Element {
             Criar conta grátis
           </IonButton>
           <p className="nota-acesso">Para quem quer adotar, ONGs e protetores independentes.</p>
-          <IonButton
-            expand="block"
-            fill="clear"
-            disabled={enviando}
-            onClick={() => (router.canGoBack() ? router.goBack() : router.push('/adotar', 'root', 'replace'))}
-          >
+          <IonButton expand="block" fill="clear" disabled={enviando} onClick={() => voltarOuIr(router, '/adotar')}>
             <IonIcon icon={heartOutline} slot="start" aria-hidden="true" />
             Ver os pets para adoção
           </IonButton>

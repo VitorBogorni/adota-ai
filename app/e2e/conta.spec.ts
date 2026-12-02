@@ -47,6 +47,11 @@ test('sem login, qualquer tela leva ao Entrar; erros de login aparecem em texto'
   await page.getByRole('button', { name: 'Mostrar senha' }).click();
   await expect(doLogin(page, 'senha')).toHaveAttribute('type', 'text');
   await expect(page.getByRole('button', { name: 'Esconder senha' })).toBeVisible();
+
+  // O Entrar veio de um redirecionamento (/pets): "Ver os pets" não pode ficar parado.
+  await page.getByRole('button', { name: 'Ver os pets para adoção' }).click();
+  await expect(page).toHaveURL(/\/adotar$/);
+  await expect(page.locator('ion-title', { hasText: 'Adote um pet' })).toBeVisible();
 });
 
 test('cliente: cria a conta pelo botão, começa sem pets e só vê os que cadastrou', async ({ page }) => {

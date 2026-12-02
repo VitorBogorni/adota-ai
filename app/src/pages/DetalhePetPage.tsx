@@ -29,6 +29,7 @@ import { arrowUndoOutline, callOutline, createOutline, heartOutline, trashOutlin
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { voltarOuIr } from '../adapters/navegacao';
 import { vibrarErro, vibrarSucesso } from '../adapters/vibracao';
 import EstadoErro from '../components/EstadoErro';
 import FotoPet from '../components/FotoPet';
@@ -113,8 +114,7 @@ export default function DetalhePetPage(): React.JSX.Element {
   useAoVoltarParaTela(carregar);
 
   function voltarParaLista() {
-    if (router.canGoBack()) router.goBack();
-    else router.push('/pets', 'root', 'replace');
+    voltarOuIr(router, '/pets');
   }
 
   function avisarFalha(e: ErroApi, tentarDeNovo: () => void) {

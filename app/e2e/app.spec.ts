@@ -124,6 +124,25 @@ test('detalhe: marca como adotado (PATCH), edita (PUT) e exclui (DELETE) com con
   expect(resposta.status()).toBe(404);
 });
 
+test('cadastrado pela aba e excluído logo em seguida: volta para a lista', async ({ page }) => {
+  // O caminho do teste no aparelho: catálogo → aba Cadastrar → salvar (o detalhe
+  // substitui o formulário no histórico) → Excluir. O app não pode ficar parado no pet apagado.
+  await page.goto('/adotar/4');
+  await expect(page.locator('h1', { hasText: 'Thor' })).toBeVisible();
+  await page.locator('ion-tab-button[tab="novo"]').click();
+  await expect(page).toHaveURL(/\/novo$/);
+  await preencherGato(page, 'Passageiro');
+  await page.getByRole('button', { name: 'Cadastrar pet' }).click();
+  await expect(page).toHaveURL(/\/pets\/\d+$/);
+  await expect(page.locator('h1', { hasText: 'Passageiro' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Excluir cadastro' }).click();
+  await page.locator('ion-alert button', { hasText: 'Excluir' }).click();
+  await expect(page.locator('ion-toast').last()).toContainText('Passageiro foi excluído.');
+  await expect(page).toHaveURL(/\/pets$/);
+  await expect(page.locator('ion-title', { hasText: 'Todos os pets' })).toBeVisible();
+});
+
 test('fila de envio (antes do envio): sem servidor, o cadastro fica no aparelho e vai depois', async ({ page }) => {
   await abrirLista(page);
 
