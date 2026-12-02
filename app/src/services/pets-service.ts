@@ -12,7 +12,7 @@ export interface FiltrosPets {
 }
 
 /** A API devolve a foto como "/fotos/x.jpg"; a tela precisa do endereço completo. */
-async function comFotoCompleta(pet: Pet): Promise<Pet> {
+export async function comFotoCompleta<T extends { fotoUrl: string | null }>(pet: T): Promise<T> {
   if (!pet.fotoUrl || /^https?:\/\//.test(pet.fotoUrl)) return pet;
   return { ...pet, fotoUrl: `${await obterUrlServidor()}${pet.fotoUrl}` };
 }

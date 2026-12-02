@@ -30,6 +30,52 @@ export interface Pet {
   criadoEm: string;
   atualizadoEm: string;
   adotadoEm: string | null;
+  /** Quantas pessoas pediram para adotar (a API manda para o dono e o administrador). */
+  interessados?: number;
+}
+
+/** Contato de quem cuida do pet: só aparece para quem pediu para adotar. */
+export interface ContatoAdocao {
+  nome: string;
+  /** Só dígitos, com DDD. */
+  telefone: string;
+}
+
+/** Pedido de adoção ("Quero adotar") feito pela conta logada. */
+export interface PedidoAdocao {
+  criadoEm: string;
+  contato: ContatoAdocao;
+}
+
+/** Pet como o catálogo aberto mostra: sem telefone e sem a conta dona. */
+export interface PetAdocao {
+  id: number;
+  nome: string;
+  especie: Especie;
+  sexo: Sexo;
+  porte: Porte;
+  idadeAnos: number;
+  raca: string;
+  dataResgate: string;
+  descricao: string;
+  vacinado: boolean;
+  castrado: boolean;
+  fotoUrl: string | null;
+  criadoEm: string;
+  /** Quem cuida do pet (ONG ou protetor). */
+  donoNome: string | null;
+  /** Só no detalhe: o pet é da conta logada? */
+  meu?: boolean;
+  /** Só no detalhe, com login: o pedido desta conta, se já fez. */
+  pedido?: PedidoAdocao | null;
+}
+
+/** Quem pediu para adotar um pet (o dono vê). */
+export interface Interessado {
+  nome: string;
+  email: string;
+  telefone: string;
+  criadoEm: string;
 }
 
 /** Corpo enviado no POST e no PUT. */

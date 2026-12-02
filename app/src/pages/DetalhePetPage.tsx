@@ -1,5 +1,6 @@
 // Tela 2: detalhe do pet. GET /pets/:id; marcar adotado (PATCH, com confirmação);
 // excluir (DELETE, com confirmação); editar abre o formulário (PUT).
+// Mostra também quem pediu para adotar pelo catálogo (GET /pets/:id/interesses).
 
 import {
   IonBackButton,
@@ -33,11 +34,12 @@ import EstadoErro from '../components/EstadoErro';
 import FotoPet from '../components/FotoPet';
 import { avisar } from '../components/avisos';
 import { dataBr, formatarTelefone, idadeTexto } from '../domain/formatacao';
-import type { Pet, StatusPet } from '../domain/pet';
+import type { Interessado, Pet, StatusPet } from '../domain/pet';
 import { ESPECIES, PORTES, SEXOS, STATUS } from '../domain/pet';
 import { idDaRota } from '../domain/rotas';
 import { useAoVoltarParaTela } from '../hooks/use-ao-voltar-para-tela';
 import { useSessao } from '../hooks/use-sessao';
+import { listarInteressados } from '../services/adocao-service';
 import { ErroApi } from '../services/http';
 import { alterarStatus, buscarPet, excluirPet } from '../services/pets-service';
 
@@ -59,9 +61,26 @@ export default function DetalhePetPage(): React.JSX.Element {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<ErroApi | null>(null);
   const [mudandoStatus, setMudandoStatus] = useState(false);
+  // null = ainda não carregou (ou falhou: a seção simplesmente não aparece).
+  const [interessados, setInteressados] = useState<Interessado[] | null>(null);
 
   // Muda a cada "recarregar" pedido pelo usuário; o efeito abaixo busca de novo.
   const [versao, setVersao] = useState(0);
+
+  // GET /pets/:id/interesses: quem pediu para adotar pelo catálogo.
+  useEffect(() => {
+    if (idPet === null) return;
+    let atual = true;
+    listarInteressados(idPet).then(
+      (lista) => {
+        if (atual) setInteressados(lista);
+      },
+      () => undefined,
+    );
+    return () => {
+      atual = false;
+    };
+  }, [idPet, versao]);
 
   // GET /pets/:id
   useEffect(() => {
@@ -276,6 +295,33 @@ export default function DetalhePetPage(): React.JSX.Element {
           <IonLabel>Sobre {pet.nome}</IonLabel>
         </IonListHeader>
         <p className="descricao-pet">{pet.descricao}</p>
+
+        {interessados !== null && (disponivel || interessados.length > 0) && (
+          <section aria-labelledby="titulo-pedidos" data-testid="pedidos-adocao">
+            <IonListHeader style={{ paddingInlineStart: 0 }}>
+              <IonLabel id="titulo-pedidos">Pedidos de adoção ({interessados.length})</IonLabel>
+            </IonListHeader>
+            {interessados.length === 0 ? (
+              <p className="nota-pedidos">
+                Ninguém pediu ainda. Quem vê {pet.nome} no catálogo pode tocar em “Quero adotar”.
+              </p>
+            ) : (
+              <IonList inset style={{ marginInline: 0 }}>
+                {interessados.map((i) => (
+                  <IonItem key={`${i.email}-${i.criadoEm}`} href={`tel:${i.telefone}`} detail={false}>
+                    <IonIcon icon={callOutline} slot="start" aria-hidden="true" />
+                    <IonLabel>
+                      <h3>{i.nome}</h3>
+                      <p>
+                        {formatarTelefone(i.telefone)} · pediu em {dataBr(i.criadoEm)}
+                      </p>
+                    </IonLabel>
+                  </IonItem>
+                ))}
+              </IonList>
+            )}
+          </section>
+        )}
 
         <div className="acoes">
           <IonButton

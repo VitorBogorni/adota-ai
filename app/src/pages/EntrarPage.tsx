@@ -1,7 +1,8 @@
-// Tela de login. Quem ainda não tem conta (ONG ou protetor) cria em "Criar conta".
+// Tela de login. Quem ainda não tem conta (quem quer adotar, ONG ou protetor) cria em
+// "Criar conta". Quem veio do "Quero adotar" volta para o pet depois de entrar.
 
 import { IonButton, IonContent, IonIcon, IonInput, IonPage, IonSpinner, useIonRouter } from '@ionic/react';
-import { logInOutline, paw, personAddOutline } from 'ionicons/icons';
+import { heartOutline, logInOutline, paw, personAddOutline } from 'ionicons/icons';
 import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 
@@ -9,12 +10,13 @@ import { vibrarErro } from '../adapters/vibracao';
 import CampoSenha from '../components/CampoSenha';
 import type { CampoEntrada, Erros } from '../domain/conta';
 import { validarEntrada } from '../domain/conta';
-import { iniciarSessao } from '../hooks/use-sessao';
+import { iniciarSessao, veioParaAdotar } from '../hooks/use-sessao';
 import { entrar } from '../services/conta-service';
 import { ErroApi } from '../services/http';
 
 export default function EntrarPage(): React.JSX.Element {
   const router = useIonRouter();
+  const [paraAdotar] = useState(veioParaAdotar);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erros, setErros] = useState<Erros<CampoEntrada>>({});
@@ -68,7 +70,11 @@ export default function EntrarPage(): React.JSX.Element {
               <IonIcon icon={paw} />
             </div>
             <h1>Adota Aí</h1>
-            <p>Cadastre seus resgatados e acompanhe cada adoção.</p>
+            <p>
+              {paraAdotar
+                ? 'Para adotar, entre na sua conta ou crie uma grátis.'
+                : 'Adote um pet ou cadastre os seus resgatados.'}
+            </p>
           </header>
 
           <form onSubmit={(e) => void aoEnviar(e)} noValidate>
@@ -139,7 +145,16 @@ export default function EntrarPage(): React.JSX.Element {
             <IonIcon icon={personAddOutline} slot="start" aria-hidden="true" />
             Criar conta grátis
           </IonButton>
-          <p className="nota-acesso">Para ONGs e protetores independentes.</p>
+          <p className="nota-acesso">Para quem quer adotar, ONGs e protetores independentes.</p>
+          <IonButton
+            expand="block"
+            fill="clear"
+            disabled={enviando}
+            onClick={() => (router.canGoBack() ? router.goBack() : router.push('/adotar', 'root', 'replace'))}
+          >
+            <IonIcon icon={heartOutline} slot="start" aria-hidden="true" />
+            Ver os pets para adoção
+          </IonButton>
         </div>
       </IonContent>
     </IonPage>

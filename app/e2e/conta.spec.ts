@@ -123,6 +123,41 @@ test('link sem login: entra e volta para a tela do link; pet de outra conta não
   await expect(page.getByText('Pet não encontrado')).toBeVisible();
 });
 
+test('catálogo: sem login vê os disponíveis; "Quero adotar" pede login e volta ao pet; o dono vê o pedido', async ({
+  page,
+  request,
+}) => {
+  // O app abre no catálogo, sem login.
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/adotar$/);
+  await expect(page.locator('ion-title', { hasText: 'Adote um pet' })).toBeVisible();
+  const thor = page.getByTestId('adocao-4');
+  await expect(thor).toContainText('Cadastrado por Administrador Adota Aí');
+  await expect(page.getByTestId('adocao-1')).toHaveCount(0); // Frajola já foi adotado
+
+  // Detalhe aberto, sem o telefone de quem cuida.
+  await thor.click();
+  await expect(page).toHaveURL(/\/adotar\/4$/);
+  await expect(page.locator('h1', { hasText: 'Thor' })).toBeVisible();
+  await expect(page.getByText('(51) 99000-0003')).toHaveCount(0);
+
+  // "Quero adotar" sem login: vai para o Entrar e, depois do login, volta para o Thor.
+  await page.getByRole('button', { name: 'Quero adotar' }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  await expect(page.getByText('Para adotar, entre na sua conta ou crie uma grátis.')).toBeVisible();
+  await entrarPelaTela(page, CLIENTE.email, CLIENTE.senha);
+  await expect(page).toHaveURL(/\/adotar\/4$/);
+  await page.getByRole('button', { name: 'Quero adotar' }).click();
+  const pedido = page.getByTestId('pedido-feito');
+  await expect(pedido).toContainText('Combine a adoção com Administrador Adota Aí');
+  await expect(pedido).toContainText('(51) 99000-0003');
+
+  // O dono do Thor (o administrador) vê quem pediu.
+  await entrarSemTela(page, await loginNaApi(request, ADMIN));
+  await page.goto('/pets/4');
+  await expect(page.getByTestId('pedidos-adocao')).toContainText(CLIENTE.nome);
+});
+
 test('administrador: vê os pets de todas as contas, quem cadastrou e a aba Contas', async ({ page, request }) => {
   await entrarSemTela(page, await loginNaApi(request, ADMIN));
   await page.goto('/pets');

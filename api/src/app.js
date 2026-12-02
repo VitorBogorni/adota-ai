@@ -5,7 +5,12 @@
 //   POST   /auth/cadastro   cliente cria a conta (201) e já recebe o token
 //   POST   /auth/entrar     login: { email, senha } → { token, usuario }
 //   GET    /fotos/:arquivo  fotos dos pets
+//   GET    /adocao          catálogo: pets disponíveis de todas as contas, sem telefone; ?busca= &especie=
+//   GET    /adocao/:id      um pet do catálogo; com login, diz se é seu (meu) e traz o seu pedido
 // Com login (cabeçalho Authorization: Bearer <token>):
+//   POST   /adocao/:id/interesse  "Quero adotar" (201); repetido devolve o mesmo pedido (200).
+//                                 A resposta traz o contato de quem cuida do pet.
+//   GET    /pets/:id/interesses   quem pediu para adotar (só o dono e o administrador)
 //   GET    /auth/eu         conta do token
 //   POST   /auth/sair       encerra a sessão (204)
 //   PUT    /auth/senha      troca a senha (204)
@@ -57,7 +62,7 @@ export function criarApp({ pastaDados, atrasoMs = 0, log = true, admin = {} } = 
 
   // Atraso artificial para o indicador de carregamento aparecer na apresentação.
   if (atrasoMs > 0) {
-    app.use(['/pets', '/auth', '/contas'], (_req, _res, next) => setTimeout(next, atrasoMs));
+    app.use(['/pets', '/auth', '/contas', '/adocao'], (_req, _res, next) => setTimeout(next, atrasoMs));
   }
 
   app.use('/fotos', express.static(repo.pastaFotos, { maxAge: '1d' }));
@@ -225,6 +230,45 @@ export function criarApp({ pastaDados, atrasoMs = 0, log = true, admin = {} } = 
     if (id === null) return;
     if (!repo.excluir(id, donoVisivel(req))) return naoEncontrado(res);
     res.status(204).end();
+  });
+
+  app.get('/pets/:id/interesses', (req, res) => {
+    const id = idDaRota(req, res);
+    if (id === null) return;
+    const lista = repo.listarInteresses(id, donoVisivel(req));
+    if (!lista) return naoEncontrado(res);
+    res.json(lista);
+  });
+
+  // ---------- adoção: o catálogo é aberto; pedir para adotar exige login ----------
+
+  function foraDoCatalogo(res) {
+    res.status(404).json({ mensagem: 'Este pet não está mais disponível para adoção.' });
+  }
+
+  app.get('/adocao', (req, res) => {
+    const { busca = '', especie = '' } = req.query;
+    if (especie && !ESPECIES.includes(especie)) return erroValidacao(res, { especie: 'Filtro de espécie inválido.' });
+    res.json(repo.listarParaAdocao({ busca: String(busca), especie }));
+  });
+
+  app.get('/adocao/:id', (req, res) => {
+    const id = idDaRota(req, res);
+    if (id === null) return;
+    // Login opcional: sem token (ou com token vencido) a pessoa vê o pet do mesmo jeito.
+    const conta = repo.contaDaSessao(tokenDo(req));
+    const pet = repo.obterParaAdocao(id, conta?.id ?? null);
+    if (!pet) return foraDoCatalogo(res);
+    res.json(pet);
+  });
+
+  app.post('/adocao/:id/interesse', exigirLogin, (req, res) => {
+    const id = idDaRota(req, res);
+    if (id === null) return;
+    const r = repo.registrarInteresse(id, req.conta.id);
+    if (r.erro === 'nao-encontrado') return foraDoCatalogo(res);
+    if (r.erro === 'proprio') return res.status(409).json({ mensagem: 'Este pet foi cadastrado por você.' });
+    res.status(r.novo ? 201 : 200).json(r.pedido);
   });
 
   app.use((req, res) => {

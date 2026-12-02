@@ -41,4 +41,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Galeria no Android 9 e anteriores: o plugin Camera lê a foto escolhida pelo caminho do
+         arquivo e, sem estas permissões declaradas, nem chega a pedi-las e o app fecha
+         ("Permission denied"). Do Android 10 em diante o seletor de fotos não precisa delas. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 </manifest>

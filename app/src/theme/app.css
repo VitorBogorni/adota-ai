@@ -349,3 +349,23 @@
 .dono-pet {
   color: var(--ion-color-primary) !important;
 }
+
+/* Catálogo de adoção e pedidos */
+.pedidos-pet {
+  color: var(--ion-color-success-shade) !important;
+  font-weight: 600;
+}
+.cartao-adocao {
+  margin-top: 16px;
+}
+.cartao-adocao p {
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.cartao-adocao--feito {
+  border-left: 4px solid var(--ion-color-success);
+}
+.nota-pedidos {
+  color: var(--ion-color-medium);
+  line-height: 1.5;
+}

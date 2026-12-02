@@ -3,6 +3,9 @@
 // e sobrevive a reinícios do servidor (importante na hora de simular a falha).
 //
 // Cada pet tem um dono (donoId). Cliente vê e mexe só nos dele; o administrador vê todos.
+// O catálogo de adoção é aberto: qualquer um vê os pets disponíveis, sem o telefone.
+// Quem quer adotar entra na conta e faz o pedido (interesse); só então recebe o contato,
+// e o dono do pet vê quem pediu.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,12 +49,13 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados'), admi
 
   // idsCliente: "<donoId>:<idCliente do app>" → id do pet (evita duplicar um POST reenviado).
   // sessoes: SHA-256 do token → { usuarioId, expiraEm }.
+  // interesses: pedidos de adoção { petId, contaId, criadoEm }, um por conta e pet.
   let estado = vazio();
   /** Preenchido quando este processo criou o administrador (para o server.js avisar). */
   let adminCriado = null;
 
   function vazio() {
-    return { proximoId: 1, pets: [], idsCliente: {}, proximoUsuarioId: 1, usuarios: [], sessoes: {} };
+    return { proximoId: 1, pets: [], idsCliente: {}, proximoUsuarioId: 1, usuarios: [], sessoes: {}, interesses: [] };
   }
 
   function gravar() {
@@ -186,11 +190,35 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados'), admi
 
   // ---------- pets ----------
 
-  /** Pet como a API devolve: com o nome de quem cadastrou. */
+  /** Pet como a API devolve ao dono: com o nome de quem cadastrou e quantos pediram para adotar. */
   function comDono(pet) {
     if (!pet) return null;
     const dono = estado.usuarios.find((u) => u.id === pet.donoId);
-    return { ...pet, donoNome: dono?.nome ?? null };
+    const interessados = estado.interesses.filter((i) => i.petId === pet.id).length;
+    return { ...pet, donoNome: dono?.nome ?? null, interessados };
+  }
+
+  /** Pet como o catálogo aberto mostra: sem telefone e sem o id da conta dona. */
+  function petPublico(pet) {
+    const { id, nome, especie, sexo, porte, idadeAnos, raca, dataResgate, descricao, vacinado, castrado, fotoUrl, criadoEm } =
+      pet;
+    const dono = estado.usuarios.find((u) => u.id === pet.donoId);
+    return {
+      id,
+      nome,
+      especie,
+      sexo,
+      porte,
+      idadeAnos,
+      raca,
+      dataResgate,
+      descricao,
+      vacinado,
+      castrado,
+      fotoUrl,
+      criadoEm,
+      donoNome: dono?.nome ?? null,
+    };
   }
 
   /** Volta aos pets de exemplo (seed), de dono o administrador. Apaga as contas de clientes. */
@@ -345,9 +373,70 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados'), admi
     const atual = obterInterno(id, donoId);
     if (!atual) return false;
     estado.pets = estado.pets.filter((p) => p.id !== id);
+    estado.interesses = estado.interesses.filter((i) => i.petId !== id);
     apagarFoto(atual.fotoUrl);
     gravar();
     return true;
+  }
+
+  // ---------- adoção ----------
+
+  /** Catálogo aberto: só os disponíveis, de todas as contas. */
+  function listarParaAdocao({ busca = '', especie = '' } = {}) {
+    return listar({ busca, especie, status: 'disponivel' }).map((p) => petPublico(estado.pets.find((x) => x.id === p.id)));
+  }
+
+  /** O pedido desta conta para este pet, com o contato de quem cuida dele. */
+  function pedidoDe(pet, contaId) {
+    const interesse = estado.interesses.find((i) => i.petId === pet.id && i.contaId === contaId);
+    if (!interesse) return null;
+    const dono = estado.usuarios.find((u) => u.id === pet.donoId);
+    return { criadoEm: interesse.criadoEm, contato: { nome: dono?.nome ?? 'Responsável', telefone: pet.telefone } };
+  }
+
+  function disponivel(id) {
+    return estado.pets.find((p) => p.id === id && p.status === 'disponivel') ?? null;
+  }
+
+  /**
+   * Um pet do catálogo. Com conta (contaId), diz se o pet é dela e se ela já pediu.
+   * null se o pet não existe ou já foi adotado.
+   */
+  function obterParaAdocao(id, contaId = null) {
+    const pet = disponivel(id);
+    if (!pet) return null;
+    return {
+      ...petPublico(pet),
+      meu: contaId !== null && pet.donoId === contaId,
+      pedido: contaId === null ? null : pedidoDe(pet, contaId),
+    };
+  }
+
+  /**
+   * "Quero adotar". Repetir não duplica: devolve o pedido que já existia (novo: false).
+   * @returns { pedido, novo } ou { erro: 'nao-encontrado' | 'proprio' }
+   */
+  function registrarInteresse(petId, contaId) {
+    const pet = disponivel(petId);
+    if (!pet) return { erro: 'nao-encontrado' };
+    if (pet.donoId === contaId) return { erro: 'proprio' };
+    const existente = pedidoDe(pet, contaId);
+    if (existente) return { pedido: existente, novo: false };
+    estado.interesses.push({ petId, contaId, criadoEm: new Date().toISOString() });
+    gravar();
+    return { pedido: pedidoDe(pet, contaId), novo: true };
+  }
+
+  /** Quem pediu para adotar o pet (só o dono ou o administrador). null se a conta não vê o pet. */
+  function listarInteresses(petId, donoId = null) {
+    if (!obterInterno(petId, donoId)) return null;
+    return estado.interesses
+      .filter((i) => i.petId === petId)
+      .map((i) => {
+        const conta = obterConta(i.contaId);
+        return { nome: conta?.nome ?? 'Conta removida', email: conta?.email ?? '', telefone: conta?.telefone ?? '', criadoEm: i.criadoEm };
+      })
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   }
 
   carregar();
@@ -363,6 +452,11 @@ export function criarRepositorio(pastaDados = path.join(RAIZ_API, 'dados'), admi
     alterarStatus,
     excluir,
     total: () => estado.pets.length,
+    // adoção
+    listarParaAdocao,
+    obterParaAdocao,
+    registrarInteresse,
+    listarInteresses,
     // contas
     emailEmUso,
     criarConta,

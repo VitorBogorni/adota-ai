@@ -273,6 +273,102 @@ describe('API /auth e contas', () => {
   });
 });
 
+describe('API /adocao (catálogo aberto; pedir para adotar exige login)', () => {
+  const api = subirApi();
+  const ADOTANTE = { nome: 'Ana Souza', email: 'ana@exemplo.com.br', telefone: '(51) 97777-6666', senha: 'ana12345' };
+  const OUTRA = { nome: 'Bruno Lima', email: 'bruno@exemplo.com.br', telefone: '(51) 96666-5555', senha: 'bruno1234' };
+  let tokenAna;
+  let tokenBruno;
+  before(async () => {
+    tokenAna = (await (await api.req('POST', '/auth/cadastro', { corpo: ADOTANTE })).json()).token;
+    tokenBruno = (await (await api.req('POST', '/auth/cadastro', { corpo: OUTRA })).json()).token;
+  });
+
+  it('sem login, GET /adocao lista só os disponíveis, de todas as contas, sem telefone', async () => {
+    const r = await api.req('GET', '/adocao');
+    assert.equal(r.status, 200);
+    const lista = await r.json();
+    assert.deepEqual(lista.map((p) => p.nome).sort(), ['Caramelo', 'Luna', 'Nina', 'Paçoca', 'Pipoca', 'Thor']);
+    for (const pet of lista) {
+      assert.equal('telefone' in pet, false, `${pet.nome} sem telefone`);
+      assert.equal('donoId' in pet, false, `${pet.nome} sem donoId`);
+      assert.equal(pet.donoNome, 'Administrador Adota Aí');
+    }
+  });
+
+  it('GET /adocao filtra por espécie e busca; espécie inválida dá 400', async () => {
+    const gatos = await (await api.req('GET', '/adocao?especie=gato')).json();
+    assert.deepEqual(gatos.map((p) => p.nome).sort(), ['Luna', 'Nina']);
+    const busca = await (await api.req('GET', '/adocao?busca=pacoca')).json();
+    assert.deepEqual(busca.map((p) => p.nome), ['Paçoca']);
+    assert.equal((await api.req('GET', '/adocao?especie=peixe')).status, 400);
+  });
+
+  it('GET /adocao/:id: disponível abre sem login; adotado ou inexistente dá 404', async () => {
+    const r = await api.req('GET', '/adocao/8');
+    assert.equal(r.status, 200);
+    const pet = await r.json();
+    assert.equal(pet.nome, 'Caramelo');
+    assert.equal(pet.meu, false);
+    assert.equal(pet.pedido, null);
+    assert.equal('telefone' in pet, false);
+    assert.equal((await api.req('GET', '/adocao/1')).status, 404, 'Frajola já foi adotado');
+    assert.equal((await api.req('GET', '/adocao/999')).status, 404);
+    assert.equal((await api.req('GET', '/adocao/abc')).status, 400);
+  });
+
+  it('"Quero adotar" sem login dá 401', async () => {
+    assert.equal((await api.req('POST', '/adocao/8/interesse')).status, 401);
+  });
+
+  it('com login: pedido criado (201) com o contato; repetir devolve o mesmo (200)', async () => {
+    const r = await api.req('POST', '/adocao/8/interesse', { token: tokenAna });
+    assert.equal(r.status, 201);
+    const pedido = await r.json();
+    assert.deepEqual(pedido.contato, { nome: 'Administrador Adota Aí', telefone: '51990000001' });
+
+    const repetido = await api.req('POST', '/adocao/8/interesse', { token: tokenAna });
+    assert.equal(repetido.status, 200);
+    assert.equal((await repetido.json()).criadoEm, pedido.criadoEm);
+
+    // O detalhe, com o token, mostra o pedido; sem token, não.
+    const comToken = await (await api.req('GET', '/adocao/8', { token: tokenAna })).json();
+    assert.equal(comToken.pedido.contato.telefone, '51990000001');
+    assert.equal((await (await api.req('GET', '/adocao/8')).json()).pedido, null);
+  });
+
+  it('dono não pede o próprio pet (409); pet adotado não recebe pedido (404)', async () => {
+    const meu = await (await api.req('POST', '/pets', { token: tokenBruno, corpo: PET_VALIDO })).json();
+    const detalhe = await (await api.req('GET', `/adocao/${meu.id}`, { token: tokenBruno })).json();
+    assert.equal(detalhe.meu, true);
+    assert.equal((await api.req('POST', `/adocao/${meu.id}/interesse`, { token: tokenBruno })).status, 409);
+    assert.equal((await api.req('POST', '/adocao/1/interesse', { token: tokenAna })).status, 404);
+  });
+
+  it('o dono (e o administrador) vê quem pediu; outra conta recebe 404', async () => {
+    const tokenAdmin = await api.entrar(ADMIN);
+    const r = await api.req('GET', '/pets/8/interesses', { token: tokenAdmin });
+    assert.equal(r.status, 200);
+    const lista = await r.json();
+    assert.deepEqual(
+      lista.map(({ nome, email, telefone }) => ({ nome, email, telefone })),
+      [{ nome: 'Ana Souza', email: 'ana@exemplo.com.br', telefone: '51977776666' }],
+    );
+    const pet = await (await api.req('GET', '/pets/8', { token: tokenAdmin })).json();
+    assert.equal(pet.interessados, 1);
+    assert.equal((await api.req('GET', '/pets/8/interesses', { token: tokenAna })).status, 404);
+    assert.equal((await api.req('GET', '/pets/8/interesses')).status, 401);
+  });
+
+  it('marcar como adotado tira o pet do catálogo', async () => {
+    const tokenAdmin = await api.entrar(ADMIN);
+    await api.req('PATCH', '/pets/8', { token: tokenAdmin, corpo: { status: 'adotado' } });
+    const lista = await (await api.req('GET', '/adocao')).json();
+    assert.equal(lista.some((p) => p.id === 8), false);
+    assert.equal((await api.req('GET', '/adocao/8', { token: tokenAna })).status, 404);
+  });
+});
+
 describe('administrador no primeiro uso', () => {
   it('sem ADMIN_SENHA, sorteia a senha e grava em acesso-admin.txt', async () => {
     const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'adota-ai-'));

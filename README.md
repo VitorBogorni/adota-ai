@@ -1,6 +1,6 @@
 # Adota Aí
 
-App mobile para ONGs e protetores cadastrarem pets resgatados e acompanharem as adoções. Trabalho da Unidade 3 (Desenvolvimento Multiplataforma), modalidade Mobile.
+App mobile de adoção: qualquer pessoa vê os pets disponíveis e pede para adotar; ONGs e protetores cadastram os resgatados e acompanham os pedidos e as adoções. Trabalho da Unidade 3 (Desenvolvimento Multiplataforma), modalidade Mobile.
 
 Integrantes: Dieisson Cardoso, Lucas Smaniotto, Régis Balz e Vitor Hugo
 
@@ -9,7 +9,8 @@ Integrantes: Dieisson Cardoso, Lucas Smaniotto, Régis Balz e Vitor Hugo
 - **APIs públicas:** [dog.ceo](https://dog.ceo/dog-api/) e [catfact.ninja](https://catfact.ninja/) sugerem a raça no cadastro
 - **Recursos do aparelho:** câmera, armazenamento local (Preferences) e vibração
 - **Sem conexão:** o cadastro fica numa fila no aparelho e é enviado quando o servidor volta
-- **Contas:** a ONG ou o protetor cria a conta pelo app (botão **Criar conta**) e vê só os próprios pets; o administrador vê os pets de todas as contas e a lista de clientes
+- **Catálogo aberto:** sem login o app já mostra os pets disponíveis de todas as contas (sem o telefone); para adotar, a pessoa entra ou cria a conta e toca em **Quero adotar**: o pedido chega para quem cuida do pet e ela recebe o contato
+- **Contas:** quem quer adotar, a ONG ou o protetor cria a conta pelo app (botão **Criar conta**); cada conta vê e mexe só nos próprios pets e nos pedidos que eles receberam; o administrador vê os pets de todas as contas e a lista de clientes
 
 ## Como rodar
 
@@ -87,8 +88,8 @@ O APK sai em `app/android/app/build/outputs/apk/debug/app-debug.apk`.
 ## Testes
 
 ```bash
-npm run testes   # API (24) + app (82)
-npm run e2e      # ponta a ponta com Playwright (19)
+npm run testes   # API (32) + app (88)
+npm run e2e      # ponta a ponta com Playwright (20)
 ```
 
 Se as portas dos testes (3334, 5174 e 5175) já estiverem em uso: `E2E_PORTA_API=3391 E2E_PORTA_APP=5191 E2E_PORTA_PWA=5192 npm run e2e`.
@@ -106,7 +107,7 @@ Se as portas dos testes (3334, 5174 e 5175) já estiverem em uso: `E2E_PORTA_API
 
 ```
 app/src/
-  pages/        telas (entrar, criar conta, lista, detalhe, formulário, conta, contas)
+  pages/        telas (adotar, pet do catálogo, entrar, criar conta, lista, detalhe, formulário, conta, contas)
   components/   partes das telas (AbrirPorLink.tsx: deep links; SessaoProvider.tsx: login)
   hooks/        lógica de tela reaproveitada
   domain/       tipos e regras: validação, ID da rota e deep link (rotas.ts), rascunho (sem React e sem rede)
@@ -125,15 +126,17 @@ api/src/
 
 | Tela | Rota | O que faz |
 |---|---|---|
+| Adotar | `/adotar` | catálogo aberto (sem login): pets disponíveis de todas as contas, busca e filtro por espécie |
+| Pet do catálogo | `/adotar/:id` | dados do pet e **Quero adotar**: sem login, vai para o Entrar e volta; com login, envia o pedido e mostra o contato (ligar ou WhatsApp) |
 | Entrar | `/entrar` | login por e-mail e senha; botão **Criar conta grátis** |
 | Criar conta | `/criar-conta` | cadastro do cliente (nome da ONG ou do protetor, e-mail, telefone, senha) |
 | Lista | `/pets` | "Meus pets" (cliente) ou "Todos os pets" (administrador); busca, filtros, puxar para atualizar, fila de envio |
-| Detalhe | `/pets/:id` | dados do pet, ligar para o contato, marcar como adotado, editar, excluir |
+| Detalhe | `/pets/:id` | dados do pet, pedidos de adoção recebidos, marcar como adotado, editar, excluir |
 | Formulário | `/novo` e `/pets/:id/editar` | cadastro e edição, foto pela câmera ou galeria, sugestão de raça |
 | Conta | `/conta` | dados da conta, trocar senha, sair |
 | Contas | `/contas` | só administrador: clientes, quantos pets e adoções cada um tem |
 
-Sem login, qualquer tela leva ao Entrar; depois do login o app volta para a tela pedida (ex.: um link para `/pets/3`).
+Sem login, o app abre no catálogo (`/adotar`); qualquer outra tela leva ao Entrar e, depois do login, o app volta para a tela pedida (ex.: um link para `/pets/3` ou o pet em que a pessoa tocou em **Quero adotar**).
 
 ## API
 
@@ -151,9 +154,13 @@ Sem login, qualquer tela leva ao Entrar; depois do login o app volta para a tela
 | PUT | `/pets/:id` | salvar a edição (cadastro inteiro) |
 | PATCH | `/pets/:id` | marcar como adotado (só o status) |
 | DELETE | `/pets/:id` | excluir (204) |
+| GET | `/adocao?busca=&especie=` | catálogo aberto: só os disponíveis, de todas as contas, sem telefone |
+| GET | `/adocao/:id` | pet do catálogo; com token, diz se é seu (`meu`) e traz o seu pedido |
+| POST | `/adocao/:id/interesse` | **Quero adotar** (201; repetido devolve o mesmo pedido, 200); responde com o contato. Próprio pet: 409 |
+| GET | `/pets/:id/interesses` | quem pediu para adotar (só o dono e o administrador) |
 | GET | `/health` | teste de conexão |
 
-Tudo em `/pets`, `/auth/eu`, `/auth/sair`, `/auth/senha` e `/contas` pede o cabeçalho `Authorization: Bearer <token>`; sem ele, `401`. Pet de outra conta responde `404`. A senha fica guardada como hash `scrypt` e, do token, só o SHA-256.
+O catálogo (`GET /adocao` e `GET /adocao/:id`) é aberto. Tudo em `/pets`, `/adocao/:id/interesse`, `/auth/eu`, `/auth/sair`, `/auth/senha` e `/contas` pede o cabeçalho `Authorization: Bearer <token>`; sem ele, `401`. Pet de outra conta responde `404`. A senha fica guardada como hash `scrypt` e, do token, só o SHA-256.
 
 Erros voltam em JSON: `400 { mensagem, erros: { campo: "mensagem" } }` e `404 { mensagem }`. A API espera 600 ms antes de responder, para dar para ver o carregamento na apresentação (`ATRASO_MS=0` tira).
 
@@ -163,7 +170,7 @@ APIs públicas (só GET): `https://dog.ceo/api/breeds/list/all` e `https://catfa
 
 | Requisito | Onde está |
 |---|---|
-| 3 telas com navegação | 7 telas, abas e navegação em pilha, área pública (login) e área logada |
+| 3 telas com navegação | 9 telas, abas e navegação em pilha, área pública (catálogo e login) e área logada |
 | 3 interações além da navegação | busca, filtros, sugestão de raça, confirmação de adoção e exclusão, puxar para atualizar, fila |
 | Formulário com 5+ campos e 2+ regras | 11 campos + foto; tamanho (nome 2 a 40, descrição 10 a 300), formato (nome só letras, telefone com DDD), intervalo (idade 0 a 30, data entre 2000 e hoje) |
 | 3 operações HTTP | GET, POST, PUT, PATCH e DELETE na nossa API e GET nas duas públicas |

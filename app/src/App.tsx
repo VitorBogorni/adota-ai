@@ -1,10 +1,11 @@
 // Navegação do app.
 //
-// Sem login: área pública com Entrar e Criar conta. Quem abre outra tela (ex.: link para
+// Sem login: área pública com o catálogo de adoção (Adotar), Entrar e Criar conta. O app
+// abre no catálogo. Quem toca em "Quero adotar" ou abre outra tela (ex.: link para
 // /pets/42) cai no Entrar e, depois do login, vai para a tela que queria.
-// Com login: abas Pets, Cadastrar, Contas (só administrador) e Conta. Detalhe e edição
-// ficam na pilha da aba Pets, e cada aba guarda a própria pilha: abrir o pet 8, ir para
-// Conta e voltar para Pets mostra o pet 8 de novo.
+// Com login: abas Adotar, Pets (os meus), Cadastrar, Contas (só administrador) e Conta.
+// Detalhe e edição ficam na pilha da aba Pets, e cada aba guarda a própria pilha: abrir o
+// pet 8, ir para Conta e voltar para Pets mostra o pet 8 de novo.
 //
 // Cada área tem o próprio roteador (key diferente): ao trocar de área, o roteador novo lê
 // a URL do navegador, que iniciarSessao/sair já deixaram no lugar certo.
@@ -22,7 +23,7 @@ import {
   setupIonicReact,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { addCircleOutline, paw, peopleOutline, personCircleOutline } from 'ionicons/icons';
+import { addCircleOutline, heartOutline, paw, peopleOutline, personCircleOutline } from 'ionicons/icons';
 import { Navigate, Route, useLocation } from 'react-router-dom';
 
 import AbrirPorLink from './components/AbrirPorLink';
@@ -31,6 +32,7 @@ import type { Usuario } from './domain/conta';
 import { useFila } from './hooks/use-fila';
 import { guardarDestino, useSessao } from './hooks/use-sessao';
 import { useSincronizacaoDaFila } from './hooks/use-sincronizacao';
+import AdotarPage from './pages/AdotarPage';
 import ContaPage from './pages/ContaPage';
 import ContasPage from './pages/ContasPage';
 import CriarContaPage from './pages/CriarContaPage';
@@ -38,6 +40,7 @@ import DetalhePetPage from './pages/DetalhePetPage';
 import EntrarPage from './pages/EntrarPage';
 import FormPetPage from './pages/FormPetPage';
 import ListaPetsPage from './pages/ListaPetsPage';
+import PetAdocaoPage from './pages/PetAdocaoPage';
 
 /* Core CSS required for Ionic components to work properly */
 import '@ionic/react/css/core.css';
@@ -78,8 +81,11 @@ function IrParaEntrar(): React.JSX.Element {
 function AreaPublica(): React.JSX.Element {
   return (
     <IonRouterOutlet>
+      <Route path="/adotar" element={<AdotarPage />} />
+      <Route path="/adotar/:id" element={<PetAdocaoPage />} />
       <Route path="/entrar" element={<EntrarPage />} />
       <Route path="/criar-conta" element={<CriarContaPage />} />
+      <Route path="/" element={<Navigate to="/adotar" replace />} />
       <Route path="*" element={<IrParaEntrar />} />
     </IonRouterOutlet>
   );
@@ -95,6 +101,8 @@ function AreaLogada({ usuario }: { usuario: Usuario }): React.JSX.Element {
       <AbrirPorLink />
       <IonTabs>
         <IonRouterOutlet>
+          <Route path="/adotar" element={<AdotarPage />} />
+          <Route path="/adotar/:id" element={<PetAdocaoPage />} />
           <Route path="/pets" element={<ListaPetsPage />} />
           <Route path="/pets/:id" element={<DetalhePetPage />} />
           <Route path="/pets/:id/editar" element={<FormPetPage />} />
@@ -106,6 +114,10 @@ function AreaLogada({ usuario }: { usuario: Usuario }): React.JSX.Element {
           <Route path="*" element={<Navigate to="/pets" replace />} />
         </IonRouterOutlet>
         <IonTabBar slot="bottom" id="barra-abas">
+          <IonTabButton tab="adotar" href="/adotar">
+            <IonIcon aria-hidden="true" icon={heartOutline} />
+            <IonLabel>Adotar</IonLabel>
+          </IonTabButton>
           <IonTabButton tab="pets" href="/pets">
             <IonIcon aria-hidden="true" icon={paw} />
             <IonLabel>Pets</IonLabel>

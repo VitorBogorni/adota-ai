@@ -28,6 +28,11 @@ export function guardarDestino(rota: string): void {
   if (rota !== '/' && rota !== '/entrar' && rota !== '/criar-conta') destinoDepoisDoLogin = rota;
 }
 
+/** A pessoa chegou ao Entrar pelo "Quero adotar" de um pet do catálogo? */
+export function veioParaAdotar(): boolean {
+  return destinoDepoisDoLogin?.startsWith('/adotar/') ?? false;
+}
+
 /** Depois de entrar ou criar a conta: vai para a tela que ela queria (ou para os pets). */
 export async function iniciarSessao(sessao: Sessao): Promise<void> {
   window.history.replaceState(null, '', destinoDepoisDoLogin ?? '/pets');

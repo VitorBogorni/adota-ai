@@ -24,6 +24,13 @@ describe('rotaDoLink (deep link)', () => {
     expect(rotaDoLink('adotaai://pets')).toBe('/pets');
   });
 
+  it('link de um pet do catálogo (adotaai://adotar/8) abre mesmo sem login', () => {
+    expect(rotaDoLink('adotaai://adotar/8')).toBe('/adotar/8');
+    expect(rotaDoLink('adotaai://adotar')).toBe('/adotar');
+    expect(rotaDoLink('https://caraxes.com.br/adotar/8')).toBe('/adotar/8');
+    expect(rotaDoLink('adotaai://adotar/abc')).toBeNull();
+  });
+
   it('não depende de como o WebView lê o link (Chrome 129 x 130+)', () => {
     // Variações que chegam de apps, notificações e versões diferentes do WebView.
     expect(rotaDoLink('adotaai:///pets/3')).toBe('/pets/3');

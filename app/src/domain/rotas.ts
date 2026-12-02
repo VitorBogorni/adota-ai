@@ -14,7 +14,15 @@ export function idDaRota(texto: string | undefined): number | null {
 }
 
 /** Telas que um link externo pode abrir. */
-const ROTAS_PERMITIDAS = [/^\/pets$/, /^\/pets\/\d+$/, /^\/pets\/\d+\/editar$/, /^\/novo$/, /^\/servidor$/];
+const ROTAS_PERMITIDAS = [
+  /^\/adotar$/,
+  /^\/adotar\/\d+$/,
+  /^\/pets$/,
+  /^\/pets\/\d+$/,
+  /^\/pets\/\d+\/editar$/,
+  /^\/novo$/,
+  /^\/servidor$/,
+];
 
 /**
  * Caminho interno de um link que abriu o app:

@@ -209,7 +209,7 @@ export default function ListaPetsPage(): React.JSX.Element {
         ) : (
           <IonList>
             {pets.map((pet) => (
-              <PetItem key={pet.id} pet={pet} mostrarDono={admin} onAbrir={(p) => router.push(`/pets/${p.id}`)} />
+              <PetItem key={pet.id} pet={pet} mostrarDono={admin} onAbrir={() => router.push(`/pets/${pet.id}`)} />
             ))}
           </IonList>
         )}
